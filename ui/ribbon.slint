@@ -1,0 +1,50 @@
+import { Theme } from "theme.slint";
+import { App, T } from "state.slint";
+import { Page } from "models.slint";
+import { Icons, Icon } from "widgets.slint";
+
+export component Ribbon inherits Rectangle {
+    clip: true;
+    in property <bool> moving;
+    property <color> tint: Theme.ribbon;
+    property <float> drift: moving && Theme.awake && App.motion && App.wave-motion && Theme.glass ? sin(animation-tick() / 48ms * 1deg) : 0;
+    for i in 4: Path {
+        x: -32px + root.drift * (i - 2) * 10px;
+        width: parent.width + 64px;
+        height: parent.height * (0.72 + i * 0.06);
+        y: parent.height * 0.06 + (i - 1) * 5px + root.drift * (i - 2) * 4px;
+        viewbox-width: 1000; viewbox-height: min(200, 1000 * self.height / max(1px,self.width)); viewbox-y: (200 - self.viewbox-height) / 2;
+        commands: i == 1 || i == 3 ? "M-30 120 C220 30 300 216 508 112 S732 -22 1030 96 L1030 158 C770 36 730 42 536 148 S170 34 -30 162Z" : "M-30 115 C260 220 359 0 571 84 S795 200 1030 32 L1030 64 C838 224 690 154 576 112 S381 45 241 110 Q118 182 -30 122Z";
+        fill: @linear-gradient(166deg, root.tint.with-alpha(0.04) 12%, root.tint.with-alpha(0.32) 44%, Theme.shine 54%, root.tint.with-alpha(0.06) 76%, root.tint.with-alpha(0.38) 98%);
+        stroke: @linear-gradient(90deg, transparent, Theme.shine, root.tint.with-alpha(0.5), #ffffff99, transparent);
+        stroke-width: 1px;
+    }
+}
+export component WaveHero inherits Rectangle {
+    in property <bool> moving;
+    height: Theme.levels[11] > 0 ? 138px : 176px;
+    border-radius: Theme.radius-size-xl;
+    background: @linear-gradient(110deg, Theme.surface.with-alpha(0.7), Theme.ribbon.with-alpha(0.14));
+    border-width: Theme.line; border-color: Theme.edge; clip: true;
+    Ribbon {moving: root.moving;}
+    Rectangle {background: @linear-gradient(90deg,Theme.surface.with-alpha(0.87),transparent 75%);}
+    TouchArea { mouse-cursor: pointer; clicked => {App.navigate(Page.wave);} }
+    Rectangle {
+        x: 28px; width: 68px; height: 68px; border-radius: 34px;
+        border-width: Theme.line; border-color: Theme.edge;
+        background: @linear-gradient(155deg,Theme.shine,Theme.active);
+        drop-shadow-blur: 14px; drop-shadow-color: Theme.shadow;
+        transform-scale: !App.motion ? 1 : hit.pressed ? 0.96 : hit.has-hover ? 1.04 : 1;
+        animate transform-scale {duration: 130ms;}
+        Icon {source: App.is-wave && App.playing ? Icons.pause-big : Icons.play-big; size: 32px; colorize: Theme.focus;}
+        hit := TouchArea {mouse-cursor: pointer; clicked => {if App.is-wave {App.play-pause();} else {App.reset-wave();}}}
+    }
+    VerticalLayout {x: 116px; width: parent.width - 205px; alignment: center; spacing: 6px;
+        Text {text: T.t("Моя волна"); font-size: 34px * Theme.scale; font-weight: 700; color: Theme.ink;}
+        Text {text: T.t("Музыка в вашем настроении"); font-size: Theme.font-size-label-m; color: Theme.muted;}
+    }
+    Rectangle {x: parent.width - 66px; width: 42px; height: 42px; border-radius: 21px; background: gear.has-hover ? Theme.active : Theme.panel;
+        Icon {source: Icons.settings; size: 22px; colorize: Theme.glyph;}
+        gear := TouchArea {mouse-cursor: pointer; clicked => {App.navigate(Page.wave); if App.wave-tunable {App.open-wave-settings();}}}
+    }
+}
