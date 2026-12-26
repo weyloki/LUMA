@@ -5,6 +5,7 @@ mod loading;
 mod output;
 mod progress;
 mod reactions;
+mod recovery;
 mod ynison;
 #[cfg(test)]
 mod tests;
@@ -80,6 +81,8 @@ pub(super) struct Engine {
     progress_at: Instant,
     ynison: Ynison,
     account_retry: Option<(Instant, u32)>,
+    account_generation: u64,
+    checkpoint: Option<(u64, Instant, u64)>,
     gen: u64,
     loaded: bool,
     paused: bool,
@@ -133,6 +136,8 @@ impl Engine {
             progress_at: Instant::now(),
             ynison: Ynison::default(),
             account_retry: None,
+            account_generation: 0,
+            checkpoint: None,
             gen: 0,
             loaded: false,
             paused: true,
@@ -255,6 +260,7 @@ impl Engine {
     }
 
     fn tick(&mut self) {
+        self.checkpoint_queue();
         #[cfg(windows)]
         self.check_output();
         self.check_broken();
@@ -278,10 +284,7 @@ impl Engine {
             if Instant::now() >= at {
                 self.account_retry = Some((Instant::now() + Duration::from_secs(3600), n));
                 self.sh().status = Status::Connecting;
-                let tx = self.tx.clone();
-                thread::spawn(move || {
-                    let _ = tx.send(Msg::Account(api.account()));
-                });
+                self.request_account(api);
             }
         }
         if self.fading.as_ref().is_some_and(|s| s.empty()) {
@@ -374,7 +377,8 @@ impl Engine {
                 }
                 self.handled_seek = request;
             }
-            Msg::Account(res) => match res {
+            Msg::Account(generation, _) if generation != self.account_generation => {}
+            Msg::Account(_, res) => match res {
                 Ok(acc) => {
                     self.account_retry = None;
                     self.uid = acc.uid.clone();
@@ -390,8 +394,10 @@ impl Engine {
                     if let Some(api) = self.api.clone() {
                         let tx = self.tx.clone();
                         let (resume_api, resume_tx, gen) = (api.clone(), tx.clone(), self.gen);
+                        let owner = acc.uid.clone();
                         thread::spawn(move || {
-                            let _ = resume_tx.send(Msg::Resume(gen, fetch_resume(&resume_api)));
+                            let result = recovery::recover(&owner, &resume_api).map_or_else(|| fetch_resume(&resume_api), |r| Ok(Some(r)));
+                            let _ = resume_tx.send(Msg::Resume(gen, result));
                         });
                         let uid = acc.uid;
                         thread::spawn(move || {
@@ -520,13 +526,25 @@ impl Engine {
         true
     }
 
+    fn request_account(&self, api: Api) {
+        let generation = self.account_generation;
+        let tx = self.tx.clone();
+        thread::spawn(move || {
+            let _ = tx.send(Msg::Account(generation, api.account()));
+        });
+    }
+
     pub(super) fn cmd(&mut self, c: Cmd) {
+        if matches!(c, Cmd::Enqueue { .. } | Cmd::Shuffle(_) | Cmd::Repeat(_) | Cmd::Seek(_) | Cmd::Pause | Cmd::PlayPause) {
+            self.checkpoint = None;
+        }
         if matches!(c, Cmd::PlayList { .. } | Cmd::Next | Cmd::Prev | Cmd::Jump(_) | Cmd::Wave(_) | Cmd::TuneWave(_)
-            | Cmd::Seek(_) | Cmd::Resume | Cmd::PlayPause | Cmd::Shuffle(_) | Cmd::Enqueue { .. } | Cmd::Repeat(_)) {
+            | Cmd::Seek(_) | Cmd::Resume | Cmd::PlayPause | Cmd::Pause | Cmd::Shuffle(_) | Cmd::Enqueue { .. } | Cmd::Repeat(_)) {
             self.ynison.cancel_remote();
         }
         match c {
             Cmd::Login(token) => {
+                self.account_generation = self.account_generation.wrapping_add(1);
                 self.account_retry = None;
                 self.reset();
                 self.reaction_writes.clear();
@@ -541,12 +559,11 @@ impl Engine {
                     s.status = Status::Connecting;
                     s.error = None;
                 }
-                let tx = self.tx.clone();
-                thread::spawn(move || {
-                    let _ = tx.send(Msg::Account(api.account()));
-                });
+                self.request_account(api);
             }
             Cmd::Logout => {
+                self.discard_checkpoint();
+                self.account_generation = self.account_generation.wrapping_add(1);
                 self.account_retry = None;
                 self.reset();
                 self.api = None;
@@ -562,12 +579,17 @@ impl Engine {
                 s.uid.clear();
             }
             Cmd::Resume => self.resume(),
-            Cmd::Leave(done) => self.leave(done),
+            Cmd::Leave(done) => {
+                self.discard_checkpoint();
+                self.leave(done);
+            }
             Cmd::TransferDevice(target, done) => self.transfer_device(target, done),
             Cmd::PlayPause if self.paused => self.resume(),
-            Cmd::PlayPause => {
-                self.pause();
-                self.publish_status();
+            Cmd::PlayPause | Cmd::Pause => {
+                if !self.paused {
+                    self.pause();
+                    self.publish_status();
+                }
             }
             Cmd::Next => {
                 self.errors_in_row = 0;

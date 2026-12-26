@@ -31,6 +31,9 @@ pub enum Poll {
 
 fn client() -> reqwest::blocking::Client {
     reqwest::blocking::Client::builder()
+        .https_only(true)
+        // Код устройства и токены передаются в теле POST. Не пересылаем его по Location.
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(20))
         .connect_timeout(Duration::from_secs(10))
         .build()
@@ -39,8 +42,12 @@ fn client() -> reqwest::blocking::Client {
 
 fn post(form: &[(&str, &str)], path: &str) -> Result<Value, String> {
     let resp = client().post(format!("{OAUTH_BASE}{path}")).form(form).send().map_err(|e| format!("сеть: {}", crate::config::chain(&e)))?;
-    let text = resp.text().map_err(|e| format!("сеть: {}", crate::config::chain(&e)))?;
-    serde_json::from_str(&text).map_err(|_| format!("ответ OAuth: {}", text.chars().take(200).collect::<String>()))
+    let status = resp.status();
+    if status.is_redirection() {
+        return Err(format!("OAuth: перенаправление запрещено (HTTP {status})"));
+    }
+    // В ответе могут быть секреты, даже если JSON оборвался.
+    resp.json().map_err(|_| format!("не удалось прочитать ответ OAuth (HTTP {status})"))
 }
 
 /// Постоянный id устройства: Яндекс показывает его в списке устройств аккаунта.
@@ -48,7 +55,7 @@ pub fn device_id() -> String {
     let path = crate::config::dir().join("device");
     if let Ok(id) = std::fs::read_to_string(&path) {
         let id = id.trim().to_string();
-        if id.len() == 32 {
+        if id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
             return id;
         }
     }
@@ -126,7 +133,7 @@ pub fn revoke(access: &str) -> Result<(), String> {
     if v.get("status").and_then(|s| s.as_str()) == Some("ok") {
         Ok(())
     } else {
-        Err(v.get("error_description").and_then(|e| e.as_str()).unwrap_or("Яндекс не отозвал токен").to_string())
+        Err("Яндекс не отозвал токен".into())
     }
 }
 
@@ -141,5 +148,5 @@ pub fn refresh(refresh_token: &str) -> Result<Token, String> {
         ],
         "/token",
     )?;
-    token_from(&v).ok_or_else(|| v.get("error_description").and_then(|e| e.as_str()).unwrap_or("не удалось продлить вход").to_string())
+    token_from(&v).ok_or_else(|| "не удалось продлить вход".into())
 }

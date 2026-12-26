@@ -2,6 +2,8 @@ target/
 
 # Локальные сборки и журналы
 /LUMA*.exe
+/LUMA*.exe.sig
+/LUMA*.sha256
 /LUMA*.zip
 /*.log
 

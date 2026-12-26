@@ -7,6 +7,17 @@ use std::collections::VecDeque;
 use std::io::Cursor;
 
 #[test]
+fn sleep_pause_is_idempotent_even_while_loading() {
+    let mut engine = Engine::new(mpsc::channel().0, Default::default(), Default::default(), Arc::new(|| {}), Default::default());
+    engine.paused = false;
+    engine.sh().loading = true;
+    engine.cmd(Cmd::Pause);
+    assert!(engine.paused);
+    engine.cmd(Cmd::Pause);
+    assert!(engine.paused);
+}
+
+#[test]
 fn failed_download_does_not_finish_or_repeat_the_track() {
     for repeat in [Repeat::Off, Repeat::One] {
         let mut engine = Engine::new(mpsc::channel().0, Default::default(), Default::default(), Arc::new(|| {}), Default::default());
@@ -141,19 +152,31 @@ fn changing_quality_discards_ready_and_inflight_prefetch() {
 }
 
 #[test]
+fn logout_discards_late_account_response() {
+    let mut e = Engine::new(mpsc::channel().0, Default::default(), Default::default(), Arc::new(|| {}), Default::default());
+    let previous = e.account_generation;
+    e.cmd(Cmd::Logout);
+    let account = crate::api::Account { uid: "old".into(), login: "old".into(), has_plus: true };
+    e.handle(Msg::Account(previous, Ok(account)));
+    e.handle(Msg::Account(previous, Err("сеть: offline".into())));
+    assert_eq!(e.sh().status, Status::LoggedOut);
+    assert!(e.uid.is_empty() && e.account_retry.is_none());
+}
+
+#[test]
 fn login_retries_after_network_error() {
     let mut e = Engine::new(mpsc::channel().0, Default::default(), Default::default(), Arc::new(|| {}), Default::default());
     e.api = Some(Api::new(""));
-    e.handle(Msg::Account(Err("сеть: operation timed out".into())));
+    e.handle(Msg::Account(e.account_generation, Err("сеть: operation timed out".into())));
     assert!(matches!(e.sh().status, Status::Failed(_)));
     assert!(e.api.is_some());
     let (at, n) = e.account_retry.expect("повтор назначен");
     assert_eq!(n, 1);
     assert!(at > Instant::now() + Duration::from_millis(1500));
-    e.handle(Msg::Account(Err("сеть: connection refused".into())));
+    e.handle(Msg::Account(e.account_generation, Err("сеть: connection refused".into())));
     assert_eq!(e.sh().status, Status::Connecting);
     assert_eq!(e.account_retry.map(|(_, n)| n), Some(2));
-    e.handle(Msg::Account(Err("нет доступа (HTTP 401) — токен не подошёл или истёк.".into())));
+    e.handle(Msg::Account(e.account_generation, Err("нет доступа (HTTP 401) — токен не подошёл или истёк.".into())));
     assert!(e.account_retry.is_none() && e.api.is_none());
     assert_eq!(account_retry_delay(1), Duration::from_secs(2));
     assert_eq!(account_retry_delay(5), Duration::from_secs(30));

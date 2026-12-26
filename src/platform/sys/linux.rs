@@ -103,6 +103,19 @@ pub fn pick_wallpaper(_: &slint::Window) -> Option<String> {
     choose_image("Выбрать фон LUMA", "*.jpg *.jpeg *.png *.webp *.gif *.JPG *.JPEG *.PNG *.WEBP *.GIF")
 }
 
+pub fn pick_theme(_: &slint::Window, export: bool) -> Option<String> {
+    if !export {
+        return choose_image("Импортировать тему LUMA", "*.json *.JSON");
+    }
+    let title = "Сохранить новую тему LUMA";
+    let mut path = dialog("zenity", &["--file-selection", "--save", "--title", title, "--file-filter", "*.json"])
+        .or_else(|| dialog("kdialog", &["--title", title, "--getsavefilename", ".", "*.json"]))??;
+    if !path.to_ascii_lowercase().ends_with(".json") {
+        path.push_str(".json");
+    }
+    Some(path)
+}
+
 fn choose_image(title: &str, masks: &str) -> Option<String> {
     dialog("zenity", &["--file-selection", "--title", title, "--file-filter", masks])
         .or_else(|| dialog("kdialog", &["--title", title, "--getopenfilename", ".", masks]))

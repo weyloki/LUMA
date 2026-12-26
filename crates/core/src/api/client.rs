@@ -87,13 +87,14 @@ pub fn device_header() -> &'static str {
     })
 }
 
-/// Токен уходит только по https и только на хосты Яндекса.
+/// Общая граница доверия для HTTP API и WebSocket Ynison.
+pub(super) fn yandex_host(host: &str) -> bool {
+    let host = host.to_ascii_lowercase();
+    matches!(host.as_str(), "yandex.net" | "yandex.ru") || host.ends_with(".yandex.net") || host.ends_with(".yandex.ru")
+}
+
 pub fn token_allowed(url: &reqwest::Url) -> bool {
-    if url.scheme() != "https" {
-        return false;
-    }
-    let Some(host) = url.host_str() else { return false };
-    ["yandex.net", "yandex.ru"].iter().any(|d| host == *d || host.ends_with(&format!(".{d}")))
+    url.scheme() == "https" && url.username().is_empty() && url.password().is_none() && url.host_str().is_some_and(yandex_host)
 }
 
 /// Адрес, безопасный для открытия в системном браузере (только https с хостом без логина).
@@ -243,6 +244,12 @@ pub struct Api {
 impl Api {
     pub fn new(token: &str) -> Self {
         let http = Client::builder()
+            .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                if attempt.previous().first().is_some_and(token_allowed) && !token_allowed(attempt.url()) {
+                    return attempt.error("перенаправление за пределы серверов Яндекса");
+                }
+                reqwest::redirect::Policy::limited(10).redirect(attempt)
+            }))
             .timeout(Duration::from_secs(120))
             .connect_timeout(Duration::from_secs(10))
             .user_agent("Yandex-Music-API")
@@ -311,7 +318,14 @@ impl Api {
             .header("X-Yandex-Music-Client", client)
             .header("Accept-Language", lang());
         if trusted && !self.token.is_empty() {
-            rb = rb.header("Authorization", format!("OAuth {}", self.token));
+            let auth = format!("OAuth {}", self.token);
+            if let Ok(mut value) = reqwest::header::HeaderValue::from_str(&auth) {
+                value.set_sensitive(true);
+                rb = rb.header(reqwest::header::AUTHORIZATION, value);
+            } else {
+                // Неверный заголовок оставляет запрос в состоянии ошибки.
+                rb = rb.header(reqwest::header::AUTHORIZATION, auth);
+            }
         }
         rb
     }
@@ -596,10 +610,21 @@ mod tests {
         let ok = |s: &str| token_allowed(&reqwest::Url::parse(s).unwrap());
         assert!(ok("https://api.music.yandex.net/account/status"));
         assert!(ok("https://storage.mds.yandex.net/download-info/1"));
+        assert!(!ok("https://user@api.music.yandex.net/"));
         assert!(!ok("http://api.music.yandex.net/"));
         assert!(!ok("https://evil.com/yandex.net"));
         assert!(!ok("https://yandex.net.evil.com/"));
         assert!(!ok("https://notyandex.ru/"));
+    }
+
+    #[test]
+    fn oauth_headers_are_sensitive_and_only_sent_to_yandex() {
+        let api = Api::new("test-token");
+        let req = api.req(Method::GET, "/account/status").build().unwrap();
+        assert!(req.headers()[reqwest::header::AUTHORIZATION].is_sensitive());
+        assert!(!format!("{req:?}").contains("test-token"));
+        let public = api.req(Method::GET, "https://example.org/").build().unwrap();
+        assert!(!public.headers().contains_key(reqwest::header::AUTHORIZATION));
     }
 
     #[test]

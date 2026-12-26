@@ -17,7 +17,7 @@ use crate::sprites::Sprite;
 
 use super::{keys, wheel, with_ctx, App, AppWindow, CTX, Icons};
 use super::modals::SUPPORT_CHAT;
-#[cfg(windows)]
+// Признак активности окна и визуализатор используют тему на обеих платформах.
 use super::Theme;
 
 /// Масштаб как у оригинала: начиная с 1920 CSS-пикселей ширины корневой шрифт
@@ -411,7 +411,7 @@ pub(super) fn start_updates(ui: &AppWindow) {
     });
     ui.global::<App>().on_update_changes(|| {
         if let Some(r) = UPDATE.with(|u| u.borrow().clone()) {
-            sys::open_url(&yamusic_core::update::changes_url(crate::platform::update::APP, &r.version));
+            sys::open_url(&r.page);
         }
     });
     ui.global::<App>().on_update_install(|| {
@@ -425,7 +425,7 @@ pub(super) fn start_updates(ui: &AppWindow) {
         }
         with_ctx(|c| c.ui().global::<App>().set_update_busy(true));
         std::thread::spawn(move || {
-            let res = crate::platform::update::install(&r).and_then(|exe| crate::platform::update::relaunch(&exe));
+            let res = crate::platform::update::install(&r);
             let _ = slint::invoke_from_event_loop(move || match res {
                 // Новая версия ждёт, пока мы закроемся.
                 Ok(()) => quit(),
@@ -857,6 +857,7 @@ pub(super) fn bind_window(ui: &AppWindow, places: &Rc<Places>, player: &Player) 
             let ui = c.ui();
             let w = ui.window();
             ui.global::<Theme>().set_awake(sys::is_shown(w) && !w.is_minimized());
+            c.check_sleep();
             c.sync_player();
         });
         #[cfg(target_os = "linux")]
@@ -868,6 +869,7 @@ pub(super) fn bind_window(ui: &AppWindow, places: &Rc<Places>, player: &Player) 
         with_ctx(|c| {
             let ui = c.ui();
             let app = ui.global::<App>();
+            c.draw_spectrum(&app, ui.global::<Theme>().get_awake());
             if app.get_fullscreen() && app.get_fs_mode() == 2 && app.get_playing() {
                 c.update_lyric_current(c.player.state().position);
             }

@@ -1,6 +1,6 @@
 // Классические плеер на весь экран (PlayerPage) и меню «три точки» (TrackContextMenu).
 
-import { Cover, Icon, ArtistLinks } from "widgets.slint";
+import { Cover, Icon, ArtistLinks, Spectrum } from "widgets.slint";
 import { App, T } from "state.slint";
 import { Classic, ClassicLabel, CIcons, BlurredCover } from "classic_base.slint";
 import { ClassicPlayer } from "classic.slint";
@@ -83,6 +83,10 @@ export component ClassicBigPlayer inherits Rectangle {
         radius: 8px;
         background: #323232;
         source: App.cover-big.width > 0 ? App.cover-big : App.cover;
+    }
+    if App.spectrum.length > 0: Spectrum {
+        x: (root.width - root.side) / 2; y: root.top + root.side * 0.76;
+        width: root.side; height: root.side * 0.24;
     }
     Rectangle {
         x: (root.width - self.width) / 2;

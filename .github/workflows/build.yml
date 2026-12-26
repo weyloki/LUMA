@@ -33,13 +33,35 @@ jobs:
         if: github.ref_type != 'tag'
       - run: cargo test --release
         if: github.ref_type != 'tag'
-      - run: cargo test --locked --profile fast -p yamusic-core update::tests
+      - run: cargo test --locked --profile fast --workspace update::tests
         if: github.ref_type == 'tag'
       - run: cargo build --locked --release --bin yamusic-rs
 
       - name: SHA-256
         shell: pwsh
         run: (Get-FileHash target/release/yamusic-rs.exe -Algorithm SHA256).Hash.ToLower()
+
+      - name: Подпись обновления LUMA
+        id: sign
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          LUMA_SIGNING_KEY: ${{ secrets.LUMA_SIGNING_KEY }}
+        run: |
+          if (!$env:LUMA_SIGNING_KEY) {
+            Write-Output "::warning::Нет ключа подписи. Для автоустановки приложите LUMA-Liquid.exe.sig к релизу вручную."
+            exit 0
+          }
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          ./tools/sign-update.ps1 -Exe target/release/yamusic-rs.exe -Version $version
+          ./tools/sign-update.ps1 -Exe target/release/yamusic-rs.exe -Version $version -Verify
+          "signed=true" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v7
+        if: steps.sign.outputs.signed == 'true'
+        with:
+          name: yamusic-rs-signature
+          path: target/release/yamusic-rs.exe.sig
+          archive: false
 
       # Без zip: из артефактов скачивается сразу yamusic-rs.exe.
       - uses: actions/upload-artifact@v7
@@ -196,13 +218,25 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Проверить, опубликован ли релиз вручную
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/download-artifact@v8
+        if: steps.existing.outputs.found != 'true'
         with:
           path: dist
           merge-multiple: true
 
       # В «What's Changed» GitHub кладёт только PR: свои коммиты дописываем туда же.
       - name: Заметки релиза
+        if: steps.existing.outputs.found != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -233,9 +267,15 @@ jobs:
           EOF
 
       - name: Релиз
+        if: steps.existing.outputs.found != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           mv dist/yamusic-rs.exe dist/LUMA-Liquid.exe
-          gh release create "$GITHUB_REF_NAME" dist/LUMA-Liquid.exe --verify-tag --title "LUMA ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          files=(dist/LUMA-Liquid.exe)
+          if [[ -f dist/yamusic-rs.exe.sig ]]; then
+            mv dist/yamusic-rs.exe.sig dist/LUMA-Liquid.exe.sig
+            files+=(dist/LUMA-Liquid.exe.sig)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --title "LUMA ${GITHUB_REF_NAME#v}" --notes-file notes.md

@@ -3,6 +3,7 @@
 slint::include_modules!();
 
 mod glass;
+mod extras;
 mod icons;
 mod album_about;
 mod classic;
@@ -233,6 +234,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     keys::init(&app, &cfg.hotkeys);
     app.set_log_volume(cfg.log_volume);
     app.set_wave_motion(cfg.wave_motion);
+    app.set_visualizer(cfg.visualizer);
     app.set_crossfade(cfg.crossfade_secs > 0);
     app.set_crossfade_secs(cfg.crossfade_len() as i32);
     app.set_hidden_blocks(pages::landing::hidden_titles(&cfg).into());
@@ -273,7 +275,16 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     fullscreen::bind(&app);
     menus::bind(&app);
     modals::bind(&app);
+    extras::bind(&app);
     glass::bind(&ui,sys::system_light_theme);
+    let window = ui.as_weak();
+    ui.global::<Theme>().on_browse_theme(move |export| {
+        let Some(ui) = window.upgrade() else { return };
+        if let Some(path) = sys::pick_theme(ui.window(), export) {
+            let cmd = if export { "export" } else { "import" };
+            ui.global::<Theme>().invoke_action(cmd.into(), path.into(), 0);
+        }
+    });
     let window = ui.as_weak();
     ui.global::<Theme>().on_browse(move || {
         let Some(ui) = window.upgrade() else { return };

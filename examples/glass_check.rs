@@ -125,25 +125,49 @@ fn main() -> Result<(), slint::PlatformError> {
             9 => {
                 assert!(!t.get_editing());
                 save("wave");
+                a.set_sleep_minutes(30);
+                a.set_sleep_left("29:45".into());
+                a.set_visualizer(true);
+                a.set_has_track(true);
+                a.set_title("LUMA".into());
+                a.set_duration(185.);
+                a.set_position(75.);
+                a.set_cover(t.get_photo());
+                a.set_cover_big(t.get_photo());
+                a.set_spectrum(slint::ModelRc::from(std::rc::Rc::new(slint::VecModel::from(
+                    (0..20).map(|i| 0.1 + ((i * 13 + 7) % 17) as f32 / 20.).collect::<Vec<_>>(),
+                ))));
                 a.set_page(Page::Settings);
             }
             10 => {
                 save("settings");
+                a.set_classic(true);
+            }
+            11 => {
+                save("settings-classic");
+                a.set_donate_shown(false);
+            }
+            12 => {
+                save("settings-classic-hidden");
+                a.set_classic(false);
+            }
+            13 => {
+                save("settings-hidden");
                 a.set_mini(true);
                 u.window().set_size(slint::LogicalSize::new(360., 98.));
             }
-            11 => {
+            14 => {
                 save("mini");
                 a.set_mini(false);
                 a.set_logged_out(true);
                 u.window().set_size(slint::LogicalSize::new(1050., 700.));
             }
-            12 => {
+            15 => {
                 save("login");
                 a.set_logged_out(false);
                 a.set_fullscreen(true);
             }
-            13 => {
+            16 => {
                 save("fullscreen");
                 let reloaded = AppWindow::new().unwrap();
                 glass::bind(&reloaded, || true);

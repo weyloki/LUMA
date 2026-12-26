@@ -30,6 +30,35 @@ pub(super) fn music_dir(cfg: &Config) -> std::path::PathBuf {
     sys::music_dir().join("Яндекс Музыка")
 }
 
+/// Ответ мог прийти уже после выхода или смены аккаунта.
+fn apply_refresh(cfg: &mut Config, requested: &str, t: yamusic_core::api::auth::Token) -> bool {
+    if cfg.token.is_none() || cfg.refresh_token.as_deref() != Some(requested) {
+        return false;
+    }
+    cfg.token = Some(t.access);
+    if t.refresh.is_some() {
+        cfg.refresh_token = t.refresh;
+    }
+    cfg.token_expires = t.expires_in.map(|s| yamusic_core::config::now_secs().saturating_add(s));
+    true
+}
+
+#[test]
+fn refresh_only_updates_the_original_session() {
+    let response = || yamusic_core::api::auth::Token { access: "new".into(), refresh: None, expires_in: Some(60) };
+    let mut cfg = Config::default();
+    cfg.token = Some("current".into());
+    cfg.refresh_token = Some("current-refresh".into());
+    assert!(!apply_refresh(&mut cfg, "old-refresh", response()));
+    assert_eq!(cfg.token.as_deref(), Some("current"));
+    assert!(apply_refresh(&mut cfg, "current-refresh", response()));
+    assert_eq!(cfg.token.as_deref(), Some("new"));
+    assert_eq!(cfg.refresh_token.as_deref(), Some("current-refresh"));
+    cfg.forget_token();
+    assert!(!apply_refresh(&mut cfg, "current-refresh", response()));
+    assert!(cfg.token.is_none() && cfg.refresh_token.is_none());
+}
+
 impl Ctx {
     // ---------- вход ----------
 
@@ -48,6 +77,9 @@ impl Ctx {
             let set = move |code: String, err: String| {
                 let w = weak.clone();
                 let _ = slint::invoke_from_event_loop(move || {
+                    if GEN.load(Ordering::SeqCst) != gen {
+                        return;
+                    }
                     if let Some(ui) = w.upgrade() {
                         let app = ui.global::<App>();
                         let chars: Vec<SharedString> = code.chars().map(|c| SharedString::from(c.to_string())).collect();
@@ -72,7 +104,11 @@ impl Ctx {
                     yamusic_core::api::auth::Poll::Pending => continue,
                     yamusic_core::api::auth::Poll::Failed(e) => return set(String::new(), format!("Вход не удался: {e}")),
                     yamusic_core::api::auth::Poll::Done(t) => {
-                        let _ = slint::invoke_from_event_loop(move || with_ctx(|c| c.login_done(t)));
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if GEN.load(Ordering::SeqCst) == gen {
+                                with_ctx(|c| c.login_done(t));
+                            }
+                        });
                         return;
                     }
                 }
@@ -89,8 +125,10 @@ impl Ctx {
             st.cfg.token = Some(t.access.clone());
             if t.refresh.is_some() {
                 st.cfg.refresh_token = t.refresh;
+            } else {
+                st.cfg.forget_refresh();
             }
-            st.cfg.token_expires = t.expires_in.map(|s| yamusic_core::config::now_secs() + s);
+            st.cfg.token_expires = t.expires_in.map(|s| yamusic_core::config::now_secs().saturating_add(s));
             st.cfg.save();
         }
         let ui = self.ui();
@@ -115,12 +153,9 @@ impl Ctx {
                 let _ = slint::invoke_from_event_loop(move || {
                     with_ctx(|c| {
                         let mut st = c.st.borrow_mut();
-                        st.cfg.token = Some(t.access);
-                        if t.refresh.is_some() {
-                            st.cfg.refresh_token = t.refresh;
+                        if apply_refresh(&mut st.cfg, &refresh, t) {
+                            st.cfg.save();
                         }
-                        st.cfg.token_expires = t.expires_in.map(|s| yamusic_core::config::now_secs() + s);
-                        st.cfg.save();
                     })
                 });
             }
@@ -129,6 +164,7 @@ impl Ctx {
     }
 
     fn logout(self: &Rc<Self>) {
+        self.set_sleep(0);
         self.player.send(Cmd::Logout);
         {
             let mut st = self.st.borrow_mut();
@@ -139,8 +175,6 @@ impl Ctx {
                 });
             }
             st.cfg.forget_token();
-            st.cfg.forget_refresh();
-            st.cfg.token_expires = None;
             st.cfg.save();
             st.net = None;
             st.started = false;
@@ -222,6 +256,13 @@ impl Ctx {
         let ui = self.ui();
         let app = ui.global::<App>();
         match id {
+            "visualizer" => {
+                let mut st = self.st.borrow_mut();
+                st.cfg.visualizer = !st.cfg.visualizer;
+                app.set_visualizer(st.cfg.visualizer);
+                st.cfg.save();
+            }
+            "clear-cache" => self.clear_cache(),
             "clear" => {
                 self.images.clear();
                 sys::release_memory();

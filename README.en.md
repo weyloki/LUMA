@@ -38,15 +38,19 @@ Under **Цвета** (Colors), select an element and drag the marker around the 
 <details>
 <summary><b>Save and share a theme</b></summary>
 
-Under **Темы → Мои темы** (My themes), name your theme, click **Сохранить тему** (Save theme), then **Применить** (Apply). To share it, open **Импорт и экспорт тем**, enter the full path to a new `.json` file and click **Экспорт JSON**. LUMA leaves out the wallpaper and its local path.
+Under **Темы → Мои темы** (My themes), name your theme, click **Сохранить тему** (Save theme), then **Применить** (Apply). To share it, click **Экспорт…** and choose a new `.json` file. LUMA leaves out the wallpaper and its local path.
 
-On another PC, enter the path to the saved file, click **Импорт JSON**, choose a wallpaper and click **Применить**. Click **Отменить** (Cancel) to undo the preview.
+On another PC, click **Импорт…**, select your file and click **Применить**. Your existing wallpaper stays in place. Click **Отменить** (Cancel) to undo the preview.
 
 </details>
 
 To turn off animations, choose the lighter performance mode in **Settings**.
 
 ## Controls
+
+In **Settings → Sound and playback**, toggle the spectrum on the cover or set a sleep timer for 15, 30, 45, 60 or 90 minutes. The timer pauses playback. You can cancel it beside the countdown.
+
+After a crash, LUMA tries to restore the queue and position on pause. This requires a connection and the same account. **Clear cache** removes cached icons and fonts from disk and clears in-memory covers. Downloads and themes are preserved.
 
 On the right side of the player bar, click **Queue** to see what’s next. The **Lyrics** button beside it opens the lyrics in full screen when available.
 
@@ -71,7 +75,7 @@ Open **Settings → Keyboard shortcuts**, click the key next to an action and pr
 
 ## Updates
 
-Starting with **1.2.3**, LUMA checks [GitHub Releases](https://github.com/weyloki/LUMA/releases/latest). Click **Update** in the notification or open **Settings → Check for updates**. LUMA checks the download size and SHA-256 digest before replacing the EXE and restarting.
+Starting with **1.2.3**, LUMA checks [GitHub Releases](https://github.com/weyloki/LUMA/releases/latest). Click **Update** in the notification or open **Settings → Check for updates**. From **1.2.5** onward, automatic installation requires a valid LUMA signature, matching file size and SHA-256 digest.
 
 **On 1.2.2 or earlier**, update manually once. Right-click LUMA in the system tray, choose **Close application** and replace the old EXE with the new one. The same steps work if Windows prevents the built-in updater from replacing the file.
 

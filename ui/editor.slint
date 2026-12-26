@@ -259,7 +259,7 @@ component ColorPage inherits VerticalLayout {
 }
 
 component ThemesPage inherits VerticalLayout {
-    property <bool> share;
+    property <bool> manual-path;
     spacing: 9px;
     Caption { text: "Режим оформления"; }
     HorizontalLayout {
@@ -294,11 +294,15 @@ component ThemesPage inherits VerticalLayout {
         Chip { label: "Копия"; clicked => { Theme.action("load", name, 0); title.value = name + " 2"; Theme.action("save", title.value, 0); } }
         Chip { label: "Удалить"; clicked => { Theme.action("delete", name, 0); } }
     }
-    Chip {
-        label: share ? "Скрыть обмен темами" : "Импорт и экспорт тем";
-        selected: share; clicked => { share = !share; }
+    Caption { text: "Обмен темами"; }
+    Hint { text: "Цвета и эффекты сохраняются в JSON. Фон остаётся на вашем компьютере."; }
+    HorizontalLayout {
+        spacing: 6px;
+        Chip { label: "Импорт…"; clicked => { Theme.browse-theme(false); } }
+        Chip { label: "Экспорт…"; clicked => { Theme.browse-theme(true); } }
+        Chip { label: "Ввести путь"; selected: manual-path; clicked => { manual-path = !manual-path; } }
     }
-    if share: VerticalLayout {
+    if manual-path: VerticalLayout {
         spacing: 6px;
         Hint { text: "Для экспорта укажите новый файл. Картинку или GIF нужно передать отдельно."; }
         file := Field { hint: "Полный путь к файлу .json"; }

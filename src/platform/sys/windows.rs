@@ -175,7 +175,7 @@ pub fn wheel_px(horizontal: bool) -> Option<f32> {
         n = default;
     }
     // WHEEL_PAGESCROLL
-    (n != u32::MAX).then(|| n as f32 * 100.0 / 3.0)
+    (n != u32::MAX).then_some(n as f32 * 100.0 / 3.0)
 }
 
 pub fn wide(s: &str) -> Vec<u16> {
@@ -304,9 +304,19 @@ pub fn pick_wallpaper(owner: &slint::Window) -> Option<String> {
 }
 
 fn choose_image(owner: &slint::Window, title: &str, filter: &str) -> Option<String> {
-    use windows_sys::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW};
+    choose_file(owner, title, filter, false)
+}
+
+pub fn pick_theme(owner: &slint::Window, export: bool) -> Option<String> {
+    let title = if export { "Сохранить новую тему LUMA" } else { "Импортировать тему LUMA" };
+    choose_file(owner, title, "Темы LUMA (*.json)\0*.json\0\0", export)
+}
+
+fn choose_file(owner: &slint::Window, title: &str, filter: &str, save: bool) -> Option<String> {
+    use windows_sys::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, GetSaveFileNameW, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW};
     let filter: Vec<u16> = filter.encode_utf16().collect();
     let title = wide(title);
+    let ext = wide("json");
     let mut buf = vec![0u16; 1024];
     unsafe {
         let mut ofn: OPENFILENAMEW = std::mem::zeroed();
@@ -316,8 +326,15 @@ fn choose_image(owner: &slint::Window, title: &str, filter: &str) -> Option<Stri
         ofn.lpstrFile = buf.as_mut_ptr();
         ofn.nMaxFile = buf.len() as u32;
         ofn.lpstrTitle = title.as_ptr();
-        ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | windows_sys::Win32::UI::Controls::Dialogs::OFN_NOCHANGEDIR;
-        if GetOpenFileNameW(&mut ofn) == 0 {
+        ofn.Flags = OFN_PATHMUSTEXIST | windows_sys::Win32::UI::Controls::Dialogs::OFN_NOCHANGEDIR;
+        let chosen = if save {
+            ofn.lpstrDefExt = ext.as_ptr();
+            GetSaveFileNameW(&mut ofn)
+        } else {
+            ofn.Flags |= OFN_FILEMUSTEXIST;
+            GetOpenFileNameW(&mut ofn)
+        };
+        if chosen == 0 {
             return None;
         }
     }

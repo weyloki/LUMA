@@ -417,6 +417,63 @@ export component PillButton inherits Rectangle {
     }
 }
 
+export component SleepPicker inherits VerticalLayout {
+    spacing: 9px;
+    HorizontalLayout {
+        height: 24px;
+        Text {
+            text: App.sleep-left == "" ? "Таймер сна" : "Пауза через " + App.sleep-left;
+            color: Theme.ink; font-size: 16px; font-weight: 700;
+            vertical-alignment: center;
+        }
+        if App.sleep-left != "": Text {
+            text: "Отменить";
+            color: cancel.has-hover ? Theme.ink : Theme.focus;
+            font-size: 13px; font-weight: 600;
+            horizontal-alignment: right; vertical-alignment: center;
+            cancel := TouchArea { mouse-cursor: pointer; clicked => { App.sleep-timer(0); } }
+        }
+    }
+    HorizontalLayout {
+        height: 34px;
+        spacing: 6px;
+        for minutes in [15, 30, 45, 60, 90]: Rectangle {
+            property <bool> chosen: App.sleep-minutes == minutes;
+            horizontal-stretch: 1;
+            border-radius: 17px;
+            background: chosen ? Theme.controls-color-primary-default-enabled
+                : hit.has-hover ? Theme.controls-color-secondary-default-hovered : Theme.controls-color-secondary-default-enabled;
+            Text {
+                text: minutes + " мин";
+                font-weight: 600; font-size: 12px;
+                color: parent.chosen ? Theme.controls-color-primary-on-default-enabled : Theme.ink;
+                vertical-alignment: center; horizontal-alignment: center;
+            }
+            hit := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { App.sleep-timer(minutes); }
+            }
+        }
+    }
+}
+
+export component Spectrum inherits Rectangle {
+    in property <bool> compact;
+    border-bottom-left-radius: compact ? Theme.radius-size-s : 8px;
+    border-bottom-right-radius: self.border-bottom-left-radius;
+    background: @linear-gradient(180deg, transparent, #060913ab);
+    for level[i] in App.spectrum: Rectangle {
+        property <length> step: root.width * 0.88 / 20;
+        x: root.width * 0.06 + i * step + step * 0.16;
+        width: step * 0.68;
+        height: max(1px, root.height * 0.8 * level);
+        y: root.height * 0.85 - self.height;
+        border-radius: self.width / 2;
+        background: @linear-gradient(180deg, #ffffff, Theme.progress);
+        animate height { duration: 50ms; }
+    }
+}
+
 export component Shimmer inherits Rectangle {
     background: Theme.background-color-primary-enabled-shimmer;
 }

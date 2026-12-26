@@ -27,7 +27,7 @@ pub enum Status {
     Failed(String),
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum ListKind {
     Playlist,
     Album,
@@ -37,7 +37,7 @@ pub enum ListKind {
 }
 
 /// Что сейчас играет.
-#[derive(Clone, PartialEq, Debug, Default)]
+#[derive(Clone, PartialEq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub enum Source {
     #[default]
     Wave,
@@ -63,7 +63,7 @@ pub enum After {
     Wave(Source),
 }
 
-#[derive(Clone, Copy, PartialEq, Default, Debug)]
+#[derive(Clone, Copy, PartialEq, Default, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Repeat {
     #[default]
     Off,
@@ -115,6 +115,8 @@ pub enum Cmd {
     Login(String),
     Logout,
     PlayPause,
+    /// Поставить на паузу, даже если на момент отправки команды ещё шла загрузка.
+    Pause,
     /// Снять с паузы (если уже играет — ничего не делать).
     Resume,
     Next,
@@ -182,7 +184,7 @@ impl Reaction {
 enum Msg {
     Cmd(Cmd),
     Seek { seconds: f32, track_generation: u64, request: u64 },
-    Account(Res<Account>),
+    Account(u64, Res<Account>),
     Likes(String, Res<Vec<String>>),
     Dislikes(String, Res<Vec<String>>),
     ReactionFinished { uid: String, id: String, seq: u64, kind: Reaction, remove: bool, result: Res<()> },

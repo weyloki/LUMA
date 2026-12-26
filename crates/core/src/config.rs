@@ -13,7 +13,7 @@ pub const CROSSFADE_RANGE: std::ops::RangeInclusive<u32> = 1..=10;
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct Config {
-    /// Токен OAuth в памяти. На диске лежит только зашифрованным (`token_sealed`).
+    /// Токен OAuth в памяти. В Windows на диске допускается только `token_sealed`.
     #[serde(skip)]
     pub token: Option<String>,
     #[serde(skip)]
@@ -26,6 +26,7 @@ pub struct Config {
     /// Токен открытым текстом: старый формат или Linux без связки ключей. Как только спрятать есть
     /// куда, при запуске переносится туда.
     #[serde(rename = "token", skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(windows, serde(skip_serializing))]
     token_plain: Option<String>,
     /// Unix-время, когда токен истечёт.
     pub token_expires: Option<u64>,
@@ -72,6 +73,8 @@ pub struct Config {
     pub add_to_end: bool,
     /// Пятно «Моей волны» движется. Выключено: анимация всё время тратит процессор.
     pub wave_motion: bool,
+    /// Показывать спектр выходного звука на обложке.
+    pub visualizer: bool,
     /// Сколько секунд треки перетекают друг в друга; ноль — без кроссфейда.
     pub crossfade_secs: u32,
     /// Длина кроссфейда с ползунка, запоминается и при выключенном.
@@ -132,6 +135,7 @@ impl Default for Config {
             allow_explicit: true,
             add_to_end: false,
             wave_motion: false,
+            visualizer: true,
             crossfade_secs: 0,
             crossfade_len: CROSSFADE_SECS,
             window_pos: None,
@@ -226,10 +230,16 @@ impl Config {
         let path = dir().join("config.json");
         let mut c = match std::fs::read_to_string(&path) {
             Ok(s) => Self::parse(&s).unwrap_or_else(|| {
-                // Испорченный файл не затираем молча: копия остаётся рядом.
-                let _ = std::fs::copy(&path, dir().join("config.json.bad"));
+                // В старом файле может остаться открытый токен. Не дублируем его в резервной копии.
+                if let Ok(serde_json::Value::Object(mut fields)) = serde_json::from_str(&s) {
+                    fields.remove("token");
+                    fields.remove("refresh_token");
+                    if let Ok(data) = serde_json::to_vec_pretty(&fields) {
+                        let _ = write_private(&dir().join("config.json.bad"), &data);
+                    }
+                }
                 let (c, bad) = Self::parse_by_field(&s);
-                log(format!("config.json не читается целиком, сброшены: {}; копия в config.json.bad", bad.join(", ")));
+                log(format!("config.json не читается целиком, сброшены: {}", bad.join(", ")));
                 c
             }),
             Err(_) => Config::default(),
@@ -240,7 +250,7 @@ impl Config {
         if c.token.is_none() && c.token_sealed.is_some() {
             log("сохранённый токен не прочитался (другая учётная запись, связка ключей заперта или в ней нет записи?) — нужно войти заново");
         }
-        if let Some(plain) = c.token_plain.clone().filter(|t| !t.trim().is_empty()) {
+        if let Some(plain) = c.token_plain.take().filter(|t| !t.trim().is_empty()) {
             if c.token.is_none() {
                 c.token = Some(plain.trim().to_string());
             }
@@ -274,20 +284,28 @@ impl Config {
         (c, bad)
     }
 
-    pub fn save(&self) {
-        let _ = std::fs::create_dir_all(dir());
+    fn for_disk(&self, sec: Secrets) -> Self {
         let mut disk = self.clone();
         // Токен не прочитался (связка ключей заперта) — запись о нём не трогаем, иначе после
         // разблокировки входить придётся заново. Стирают её только forget_token и forget_refresh.
-        let sec = secrets();
         if let Some(t) = &self.token {
             disk.token_sealed = (sec.seal)("token", t);
         }
         if let Some(t) = &self.refresh_token {
             disk.refresh_sealed = (sec.seal)("refresh", t);
         }
-        // Спрятать некуда (Linux без связки ключей) — открытым текстом, в файле только для владельца.
-        disk.token_plain = if disk.token_sealed.is_none() { self.token.clone() } else { None };
+        // Сбой DPAPI не должен переключать Windows на хранение токена открытым текстом.
+        disk.token_plain = if cfg!(any(target_os = "linux", target_os = "android")) && disk.token_sealed.is_none() {
+            self.token.clone()
+        } else {
+            None
+        };
+        disk
+    }
+
+    pub fn save(&self) {
+        let _ = std::fs::create_dir_all(dir());
+        let disk = self.for_disk(secrets());
         if let Ok(s) = serde_json::to_string_pretty(&disk) {
             let path = dir().join("config.json");
             let tmp = dir().join("config.json.tmp");
@@ -300,8 +318,11 @@ impl Config {
     /// Выход или токен отозван: убрать и из памяти, и с диска.
     pub fn forget_token(&mut self) {
         self.token = None;
+        self.token_plain = None;
         self.token_sealed = None;
+        self.token_expires = None;
         (secrets().forget)("token");
+        self.forget_refresh();
     }
 
     pub fn forget_refresh(&mut self) {
@@ -309,6 +330,35 @@ impl Config {
         self.refresh_sealed = None;
         (secrets().forget)("refresh");
     }
+}
+
+#[cfg(test)]
+#[test]
+fn failed_seal_respects_platform_policy() {
+    let mut cfg = Config::parse(r#"{"token":"legacy"}"#).unwrap();
+    cfg.token = Some("access-test".into());
+    cfg.refresh_token = Some("refresh-test".into());
+    let saved = serde_json::to_value(cfg.for_disk(Secrets::noop())).unwrap();
+    assert!(!saved.to_string().contains("refresh-test"));
+    assert!(!saved.to_string().contains("legacy"));
+    if cfg!(any(target_os = "linux", target_os = "android")) {
+        assert_eq!(saved["token"], "access-test");
+    } else {
+        assert!(!saved.to_string().contains("access-test"));
+        assert!(saved.get("token").is_none());
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn unreadable_secrets_survive_settings_save_but_not_logout() {
+    let mut cfg = Config::parse(r#"{"token_sealed":"one","refresh_sealed":"two","token_expires":123}"#).unwrap();
+    let disk = cfg.for_disk(Secrets::noop());
+    assert_eq!(disk.token_sealed.as_deref(), Some("one"));
+    assert_eq!(disk.refresh_sealed.as_deref(), Some("two"));
+    cfg.forget_token();
+    let disk = cfg.for_disk(Secrets::noop());
+    assert!(disk.token_sealed.is_none() && disk.refresh_sealed.is_none() && disk.token_expires.is_none());
 }
 
 /// На Linux без связки ключей токен лежит открытым текстом, поэтому файл сразу создаётся

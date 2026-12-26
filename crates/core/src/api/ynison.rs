@@ -285,13 +285,30 @@ fn connect_with(token: &str, device_id: &str, active: Option<f32>, controller: b
     Ok((ws, state))
 }
 
-fn open(url: &str, token: &str, protocol: &Value) -> Res<Socket> {
+fn handshake(url: &str, token: &str, protocol: &Value) -> Res<tungstenite::handshake::client::Request> {
     let header = |v: String| HeaderValue::from_str(&v).map_err(|e| format!("ynison: {e}"));
     let mut req = url.into_client_request().map_err(|e| format!("ynison: {e}"))?;
+    // Проверяем тот же URI, из которого ниже берётся адрес TCP, до добавления секретов.
+    let uri = req.uri();
+    if uri.scheme_str() != Some("wss")
+        || !uri.host().is_some_and(super::client::yandex_host)
+        || uri.authority().is_some_and(|a| a.as_str().contains('@'))
+    {
+        return Err("ynison: недопустимый адрес сервера".into());
+    }
     let h = req.headers_mut();
-    h.insert("Sec-WebSocket-Protocol", header(format!("Bearer, v2, {protocol}"))?);
+    let mut ticket = header(format!("Bearer, v2, {protocol}"))?;
+    ticket.set_sensitive(true);
+    h.insert("Sec-WebSocket-Protocol", ticket);
     h.insert("Origin", HeaderValue::from_static("https://music.yandex.ru"));
-    h.insert("Authorization", header(format!("OAuth {token}"))?);
+    let mut auth = header(format!("OAuth {token}"))?;
+    auth.set_sensitive(true);
+    h.insert("Authorization", auth);
+    Ok(req)
+}
+
+fn open(url: &str, token: &str, protocol: &Value) -> Res<Socket> {
+    let req = handshake(url, token, protocol)?;
     let uri = req.uri();
     let host = uri.host().ok_or("ynison: нет хоста")?;
     let addr = (host, uri.port_u16().unwrap_or(443))
@@ -481,6 +498,19 @@ fn parse(state: &Value) -> Option<Playing> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn handshake_checks_both_ynison_servers_before_connecting() {
+        let protocol = serde_json::json!({"Ynison-Redirect-Ticket": "test-ticket"});
+        for url in [super::REDIRECT, "wss://state.music.yandex.net:443/session"] {
+            let req = super::handshake(url, "test-token", &protocol).unwrap();
+            assert!(req.headers()["Authorization"].is_sensitive());
+            assert!(req.headers()["Sec-WebSocket-Protocol"].is_sensitive());
+        }
+        for url in ["ws://music.yandex.ru/", "wss://yandex.ru.example.org/", "wss://user@music.yandex.ru/", "wss://example.org/"] {
+            assert!(super::handshake(url, "test-token", &protocol).is_err());
+        }
+    }
+
     #[test]
     fn shuffle_requires_a_permutation() {
         for order in [[0, 0], [1, 2], [0, -1]] {

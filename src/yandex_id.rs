@@ -33,7 +33,7 @@ fn dir() -> PathBuf {
     yamusic_core::config::cache_dir().join("assets").join("id")
 }
 
-fn names() -> impl Iterator<Item = String> {
+pub(crate) fn names() -> impl Iterator<Item = String> {
     ICONS.iter().filter(|(n, _)| *n != "logo").map(|(n, _)| n.to_string()).chain(["logo".into(), "logo-dark".into()])
 }
 

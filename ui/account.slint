@@ -1,7 +1,7 @@
 // Меню профиля (в стиле Яндекс ID), страница настроек и экран входа по коду.
 
 import { Theme } from "theme.slint";
-import { Icons, Icon, Cover, NavCircle, PillButton, ScrollBar, Label } from "widgets.slint";
+import { Icons, Icon, Cover, NavCircle, PillButton, ScrollBar, Label, SleepPicker } from "widgets.slint";
 import { T, App } from "state.slint";
 
 // Меню профиля — окно Яндекс ID оригинала (iframe yandex.ru/user-id): 320 в ширину,
@@ -380,9 +380,7 @@ component ModeOption inherits Rectangle {
 }
 
 // Карточка доната: градиент Плюса и белая кнопка.
-component DonateCard inherits Rectangle {
-    callback clicked;
-    callback close;
+export component DonateCard inherits Rectangle {
     height: 88px;
     border-radius: 16px;
     background: ta.has-hover ? Theme.controls-color-plus-default-hovered : Theme.controls-color-plus-default-enabled;
@@ -407,7 +405,7 @@ component DonateCard inherits Rectangle {
         x: 68px;
         y: 46px;
         width: button.x - self.x - 12px;
-        text: T.t("RS бесплатный и без рекламы");
+        text: T.t("LUMA — бесплатный плеер без рекламы");
         overflow: elide;
         font-size: 12px;
         font-weight: 500;
@@ -431,9 +429,9 @@ component DonateCard inherits Rectangle {
     }
     ta := TouchArea {
         mouse-cursor: MouseCursor.pointer;
-        clicked => { root.clicked(); }
+        clicked => { App.setting("donate"); }
     }
-    // Крестик прячет карточку до следующей версии RS.
+    // Крестик прячет карточку до следующей версии LUMA.
     Rectangle {
         x: parent.width - self.width - 6px;
         y: 6px;
@@ -444,7 +442,7 @@ component DonateCard inherits Rectangle {
         Icon { source: Icons.close-small; size: 16px; colorize: #ffffffcc; }
         close-ta := TouchArea {
             mouse-cursor: MouseCursor.pointer;
-            clicked => { root.close(); }
+            clicked => { App.setting("donate-hide"); }
         }
     }
 }
@@ -499,6 +497,7 @@ export component SettingsPage inherits Rectangle {
             width: min(536px, root.width - 48px);
             spacing: 28px;
             alignment: start;
+            if App.donate-shown: DonateCard { }
             VerticalLayout {
                 spacing: 16px;
                 SettingItem {
@@ -510,6 +509,14 @@ export component SettingsPage inherits Rectangle {
             }
             SettingsGroup {
                 title: T.t("Звук и воспроизведение");
+                SleepPicker {}
+                SettingItem {
+                    title: T.t("Визуализатор музыки");
+                    desc: App.motion ? T.t("Спектр звука на обложке трека") : T.t("Включите плавный режим и анимации");
+                    toggle: true;
+                    on: App.visualizer;
+                    clicked => { App.setting("visualizer"); }
+                }
                 SettingItem {
                     title: T.t("Качество звука и эквалайзер");
                     desc: App.eq-on ? T.t("Эквалайзер включён") : T.t("Эквалайзер выключен");
@@ -577,6 +584,11 @@ export component SettingsPage inherits Rectangle {
                     title: T.t("Освободить память");
                     desc: T.t("Выгрузить обложки из памяти. Скачанные треки останутся на месте");
                     clicked => { App.setting("clear"); }
+                }
+                SettingItem {
+                    title: App.cache-busy ? T.t("Очищаем кэш…") : T.t("Очистить кэш");
+                    desc: T.t("Обложки, шрифты и значки. Музыка и настройки сохранятся");
+                    clicked => { App.setting("clear-cache"); }
                 }
             }
             SettingsGroup {
@@ -692,10 +704,6 @@ export component SettingsPage inherits Rectangle {
                     desc: App.login;
                     clicked => { App.setting("logout"); }
                 }
-            }
-            if App.donate-shown: DonateCard {
-                clicked => { App.setting("donate"); }
-                close => { App.setting("donate-hide"); }
             }
         }
     }

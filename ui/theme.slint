@@ -25,6 +25,7 @@ export global Theme {
     in-out property <bool> base-dark: true;
     out property <bool> dark: preview < 0 ? base-dark : preview == 2 ? system-dark : preview == 1;
     callback browse();
+    callback browse-theme(bool);
     in-out property <bool> awake: true;
     in-out property <bool> picking;
     in-out property <bool> can-pick;

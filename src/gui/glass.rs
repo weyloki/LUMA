@@ -200,7 +200,7 @@ fn wheel() -> slint::Image {
     const SIZE: u32 = 360;
     let mut buffer = slint::SharedPixelBuffer::new(SIZE, SIZE);
     let radius = SIZE as f32 / 2.;
-    for (i, rgba) in buffer.make_mut_bytes().chunks_exact_mut(4).enumerate() {
+    for (i, rgba) in buffer.make_mut_bytes().as_chunks_mut::<4>().0.iter_mut().enumerate() {
         let x = (i as u32 % SIZE) as f32 + 0.5 - radius;
         let y = (i as u32 / SIZE) as f32 + 0.5 - radius;
         let distance = x.hypot(y);
@@ -209,7 +209,7 @@ fn wheel() -> slint::Image {
             let saturation = (distance * 100. / radius).round() as i32;
             let alpha = ((radius - distance).min(1.) * 255.) as i32;
             let rgb = color([0, 0, 0, alpha, hue.rem_euclid(360), saturation, 100], true);
-            rgba.copy_from_slice(&rgb.rotate_left(8).to_be_bytes());
+            *rgba = rgb.rotate_left(8).to_be_bytes();
         }
     }
     slint::Image::from_rgba8(buffer)
@@ -380,7 +380,7 @@ pub(super) fn bind(ui: &AppWindow, system_light: fn() -> bool) {
             "delete" => {
                 l.saved.remove(v);
             }
-            "export" if v.ends_with(".json") => {
+            "export" if v.to_ascii_lowercase().ends_with(".json") => {
                 msg = if export_style(v, &l.current).is_ok() {
                     "Тема экспортирована"
                 } else {
@@ -389,8 +389,10 @@ pub(super) fn bind(ui: &AppWindow, system_light: fn() -> bool) {
             }
             "export" => msg = "Укажите путь с расширением .json",
             "import" => {
-                if let Some(s) = read_style(v) {
-                    l.current = s
+                if let Some(mut s) = read_style(v) {
+                    s.photo.clone_from(&l.current.photo);
+                    l.current = s;
+                    msg = "Тема загружена. Нажмите «Применить»"
                 } else {
                     msg = "Некорректный файл или версия темы"
                 }
@@ -434,6 +436,25 @@ pub(super) fn bind(ui: &AppWindow, system_light: fn() -> bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn exchange_round_trips_colors_without_exporting_private_paths() {
+        let file = std::env::temp_dir().join(format!("luma-theme-test-{}.json", std::process::id()));
+        let path = file.to_str().unwrap();
+        let mut style = Style::preset(3);
+        style.photo = "private-wallpaper.gif".into();
+        export_style(path, &style).unwrap();
+        assert!(export_style(path, &Style::default()).is_err());
+        assert!(!fs::read_to_string(path).unwrap().contains(&style.photo));
+        let imported = read_style(path).unwrap();
+        assert_eq!(imported.colors, style.colors);
+        assert_eq!(imported.levels, style.levels);
+        fs::write(path, serde_json::to_vec(&style).unwrap()).unwrap();
+        assert!(read_style(path).unwrap().photo.is_empty());
+        fs::write(path, vec![b' '; 65537]).unwrap();
+        assert!(read_style(path).is_none());
+        fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn palette() {
         for i in 0..8 {

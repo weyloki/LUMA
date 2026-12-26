@@ -47,7 +47,9 @@ fn main() -> Result<(), slint::PlatformError> {
     // По app_id (Wayland) и WM_CLASS (X11) окружение находит .desktop и значок.
     #[cfg(target_os = "linux")]
     slint::set_xdg_app_id("yamusic-rs")?;
-    platform::update::cleanup();
+    if after_update {
+        platform::update::cleanup();
+    }
     platform::sys::refresh_autostart();
     let start_hidden = std::env::args().any(|a| a == "--tray");
     gui::run(start_hidden)

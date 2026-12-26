@@ -246,7 +246,7 @@ impl Engine {
         self.ynison.remote_load = Some(self.gen + 1);
         if self.q.is_wave() {
             self.feedback("radioStarted", None, None);
-            self.q.queue.push_back(track);
+            self.q.queue.extend(r.tracks.into_iter().skip(r.index));
         } else {
             self.q.restore_list(r.tracks, r.index, r.order);
         }

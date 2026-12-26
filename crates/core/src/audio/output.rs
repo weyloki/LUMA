@@ -11,6 +11,7 @@ use std::sync::Arc;
 /// Сколько последних сэмплов помнит [`Tap`]: окно анализатора пятна «Моей волны»
 /// (`analyser.fftSize = 32` у оригинала).
 pub const TAP_LEN: usize = 32;
+pub const SPECTRUM_LEN: usize = 1024;
 
 /// Последние сэмплы, ушедшие в звуковую карту, сведённые в моно: по ним пятно «Моей волны»
 /// откликается на музыку. У оригинала анализатор стоит в конце цепочки деки, после громкости
@@ -18,7 +19,8 @@ pub const TAP_LEN: usize = 32;
 /// поток пишет только атомики и только пока кто-то слушает.
 pub struct Tap {
     on: AtomicBool,
-    ring: [AtomicU32; TAP_LEN],
+    spectrum: AtomicBool,
+    ring: [AtomicU32; SPECTRUM_LEN],
     pos: AtomicUsize,
     /// Сколько раз звуковой поток писал: не растёт — звук не идёт и в кольце старые сэмплы.
     writes: AtomicU32,
@@ -27,23 +29,36 @@ pub struct Tap {
 
 pub static TAP: Tap = Tap {
     on: AtomicBool::new(false),
-    ring: [const { AtomicU32::new(0) }; TAP_LEN],
+    spectrum: AtomicBool::new(false),
+    ring: [const { AtomicU32::new(0) }; SPECTRUM_LEN],
     pos: AtomicUsize::new(0),
     writes: AtomicU32::new(0),
     rate: AtomicU32::new(44_100),
 };
 
-// Слушает только пятно на ПК, на Android его нет.
+// «Моя волна» и спектр включаются независимо.
 #[cfg_attr(target_os = "android", allow(dead_code))]
 impl Tap {
     pub fn listen(&self, on: bool) {
         self.on.store(on, Ordering::Relaxed);
     }
 
+    pub fn listen_spectrum(&self, on: bool) {
+        self.spectrum.store(on, Ordering::Relaxed);
+    }
+
+    pub fn spectrum(&self) -> (u32, [f32; SPECTRUM_LEN], u32) {
+        self.latest()
+    }
+
     /// Счётчик записей, последние сэмплы от старых к новым и частота выхода.
     pub fn snapshot(&self) -> (u32, [f32; TAP_LEN], u32) {
+        self.latest()
+    }
+
+    fn latest<const N: usize>(&self) -> (u32, [f32; N], u32) {
         let pos = self.pos.load(Ordering::Relaxed);
-        let samples = std::array::from_fn(|i| f32::from_bits(self.ring[(pos + i) % TAP_LEN].load(Ordering::Relaxed)));
+        let samples = std::array::from_fn(|i| f32::from_bits(self.ring[(pos + SPECTRUM_LEN - N + i) % SPECTRUM_LEN].load(Ordering::Relaxed)));
         (self.writes.load(Ordering::Relaxed), samples, self.rate.load(Ordering::Relaxed))
     }
 }
@@ -67,11 +82,12 @@ fn hold_peak(sample: f32) -> f32 {
 /// Заполнить буфер звуковой карты из микшера. Пока отвод слушают, последние `TAP_LEN` кадров
 /// буфера (среднее по каналам, как сводит в моно анализатор) уходят в [`TAP`].
 fn fill<T: SizedSample + FromSample<f32>>(data: &mut [T], mixer: &mut DynamicMixer<f32>, channels: usize) {
-    if !TAP.on.load(Ordering::Relaxed) {
+    let spectrum = TAP.spectrum.load(Ordering::Relaxed);
+    if !spectrum && !TAP.on.load(Ordering::Relaxed) {
         data.iter_mut().for_each(|d| *d = T::from_sample(hold_peak(mixer.next().unwrap_or(0.0))));
         return;
     }
-    let from = (data.len() / channels).saturating_sub(TAP_LEN);
+    let from = (data.len() / channels).saturating_sub(if spectrum { SPECTRUM_LEN } else { TAP_LEN });
     let mut pos = TAP.pos.load(Ordering::Relaxed);
     for (i, frame) in data.chunks_mut(channels).enumerate() {
         let mut sum = 0.0;
@@ -82,7 +98,7 @@ fn fill<T: SizedSample + FromSample<f32>>(data: &mut [T], mixer: &mut DynamicMix
         }
         if i >= from {
             TAP.ring[pos].store((sum / channels as f32).to_bits(), Ordering::Relaxed);
-            pos = (pos + 1) % TAP_LEN;
+            pos = (pos + 1) % SPECTRUM_LEN;
         }
     }
     TAP.pos.store(pos, Ordering::Relaxed);

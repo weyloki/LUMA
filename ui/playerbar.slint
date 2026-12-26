@@ -1,7 +1,7 @@
 // Нижний плеер.
 
 import { Theme } from "theme.slint";
-import { Icons, Icon, BarButton, Cover, ArtistLinks, ExplicitMark, FadeOnKey, Label } from "widgets.slint";
+import { Icons, Icon, BarButton, Cover, ArtistLinks, ExplicitMark, FadeOnKey, Label, Spectrum } from "widgets.slint";
 import { App, T } from "state.slint";
 import { VolumePopup } from "popups.slint";
 
@@ -87,6 +87,9 @@ export component PlayerBar inherits Rectangle {
                 radius: Theme.radius-size-s;
                 background: #ffffff14;
                 source: App.cover;
+                if App.spectrum.length > 0: Spectrum {
+                    x: 0px; y: 38px; width: 64px; height: 26px; compact: true;
+                }
                 property <float> reveal: cover-ta.has-hover ? 1 : 0;
                 animate reveal { duration: App.motion ? Theme.duration-transition : 0ms; easing: ease; }
                 if reveal > 0: Rectangle {
@@ -192,7 +195,8 @@ export component PlayerBar inherits Rectangle {
 
             if on: Text {
                 x: c - 100px; y: 63px; width: 176px; height: 14px;
-                text: App.format-time(shown * App.duration) + "  /  " + App.format-time(App.duration);
+                text: App.format-time(shown * App.duration) + "  /  " + App.format-time(App.duration)
+                    + (App.sleep-left != "" ? "   ·   Сон " + App.sleep-left : "");
                 horizontal-alignment: center; color: Theme.muted; font-size: 11px;
             }
             // По высоте кнопок справа (y 24, 32 px), чтобы надпись стояла на их середине.
