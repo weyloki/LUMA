@@ -133,11 +133,14 @@ impl Engine {
         self.fade_out = Arc::default();
         let rate = self.audio.as_ref().map_or_else(|| src.sample_rate(), |(out, _)| out.sample_rate());
         let eq = Eq::new(src, self.eq.clone());
-        Fade::new(Ahead::new(eq, rate), fade_in, self.fade_out.clone())
+        self.capture_time();
+        self.meter=Arc::default();
+        self.read_ms=0;
+        Fade::new(Ahead::new(eq, rate), fade_in, self.fade_out.clone()).monitor(self.meter.clone(),self.sleep_gain.clone())
     }
 
     pub(super) fn crossfade_due(&self) -> bool {
-        if self.crossfade.is_zero() || !self.loaded || self.paused || self.fading.is_some() || self.q.repeat == Repeat::One {
+        if self.modes.blocks_next() || self.crossfade.is_zero() || !self.loaded || self.paused || self.fading.is_some() || self.q.repeat == Repeat::One {
             return false;
         }
         if self.current_buf.as_ref().is_some_and(|buf| !buf.done() || buf.error().is_some()) {

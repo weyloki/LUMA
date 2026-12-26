@@ -164,7 +164,7 @@ impl Ctx {
     }
 
     fn logout(self: &Rc<Self>) {
-        self.set_sleep(0);
+        self.player.send(yamusic_core::player::Cmd::Sleep(0,0));
         self.player.send(Cmd::Logout);
         {
             let mut st = self.st.borrow_mut();

@@ -1,6 +1,10 @@
 //! Движок плеера: главный цикл, команды и сообщения; выход, реакции, очередь и загрузка — в подмодулях.
 
 mod flow;
+mod listening;
+mod modes;
+use super::journal::{self, Task};
+use chrono::Datelike;
 mod loading;
 mod output;
 mod progress;
@@ -94,6 +98,16 @@ pub(super) struct Engine {
     errors_in_row: u32,
     was_playing: bool,
     handled_seek: u64,
+    modes:modes::Modes,
+    journal: Sender<Task>,
+    run: journal::Run,
+    meter:Arc<crate::audio::fade::Meter>,
+    read_ms:u64,
+    sequence:u64,
+    day:i32,
+    today:std::collections::HashSet<String>,
+    no_repeats:bool,
+    sleep_gain:Arc<std::sync::atomic::AtomicU32>,
 }
 
 impl Engine {
@@ -109,6 +123,8 @@ impl Engine {
             })
             .expect("bg thread");
         Engine {
+            modes:Default::default(),
+            journal:journal::worker(tx.clone()),
             tx,
             bg,
             shared,
@@ -149,6 +165,8 @@ impl Engine {
             errors_in_row: 0,
             was_playing: false,
             handled_seek: 0,
+            run:Default::default(),meter:Default::default(),read_ms:0,sequence:0,day:0,today:Default::default(),no_repeats:false,
+            sleep_gain:Arc::new(std::sync::atomic::AtomicU32::new(1f32.to_bits())),
             fade_out: Arc::default(),
             fading: None,
             crossfade: Duration::ZERO,
@@ -158,7 +176,9 @@ impl Engine {
 
     pub(super) fn run(mut self, rx: Receiver<Msg>) {
         loop {
-            match rx.recv_timeout(self.ynison.timeout()) {
+            let mut timeout=self.ynison.timeout();
+            if self.modes.minutes!=0 && self.modes.left<=31 {timeout=timeout.min(Duration::from_millis(45));}
+            match rx.recv_timeout(timeout) {
                 Ok(msg) => {
                     let leave = matches!(msg, Msg::Cmd(Cmd::Leave(_)));
                     self.handle(msg);
@@ -199,6 +219,8 @@ impl Engine {
                 self.ynison.last_playback = Some(p);
             }
         }
+        self.capture_time();
+        self.run=Default::default();
         self.save_progress(reason == "finish");
         let pos = self.pos();
         let sent = self.play_sent();
@@ -220,6 +242,14 @@ impl Engine {
     }
 
     fn reset(&mut self) {
+        self.capture_time();
+        self.modes=Default::default();
+        self.sleep_gain.store(1f32.to_bits(),std::sync::atomic::Ordering::Relaxed);
+        self.uid.clear();
+        self.run=Default::default();
+        self.today.clear();
+        self.sh().uid.clear();
+        self.wave.filtered_batches=0;
         self.ynison.reset();
         self.paused = true;
         self.resume_at = None;
@@ -238,6 +268,7 @@ impl Engine {
     }
 
     pub(super) fn set_source(&mut self, src: Source) {
+        self.wave.filtered_batches=0;
         self.q.set_source(src.clone());
         self.sh().source = src;
     }
@@ -248,6 +279,8 @@ impl Engine {
         let pos = if self.loaded { self.pos() } else { 0.0 };
         let upcoming = self.q.upcoming(30);
         let mut s = self.shared.lock().unwrap();
+        s.sleep=(self.modes.minutes,self.modes.left);
+        s.mode_notice=self.modes.notice;
         s.playing = playing;
         s.paused = self.paused;
         if s.seek_request == self.handled_seek || s.track.is_none() {
@@ -256,10 +289,18 @@ impl Engine {
         s.volume = self.volume;
         s.repeat = self.q.repeat;
         s.shuffle = self.q.shuffle;
+        s.wave_exhausted=self.wave.filtered_batches>=3 && self.q.is_wave() && self.q.current.is_none();
+        if s.wave_exhausted {s.loading=false;}
         s.upcoming = upcoming;
     }
 
     fn tick(&mut self) {
+        self.capture_time();
+        if self.sleep_tick() {
+            self.sync();
+            (self.notify)();
+            return;
+        }
         self.checkpoint_queue();
         #[cfg(windows)]
         self.check_output();
@@ -319,12 +360,14 @@ impl Engine {
             self.on_load_error(error);
             return;
         }
+        if self.modes.minutes<0 {self.sleep_stop(true);return}
         self.errors_in_row = 0;
         if self.q.repeat == Repeat::One && self.current_buf.is_some() {
             if let Some(l) = &mut self.wave.listen {
                 l.repeated = true;
             }
             self.end_current(None, true, "finish");
+            self.begin_run();
             if self.replay() {
                 self.publish_status();
                 if let Some(t) = self.q.current.clone() {
@@ -348,6 +391,14 @@ impl Engine {
 
     pub(super) fn handle(&mut self, msg: Msg) {
         match msg {
+            Msg::Today(id,d,today,seq) => {
+                if self.uid==id {
+                    self.sequence=self.sequence.max(seq);
+                    if d==self.day {self.today.extend(today);self.filter_wave();}
+                    self.sh().journal_revision+=1;
+                }
+            }
+            Msg::JournalError(id)=>if self.uid==id{self.error("Не удалось сохранить статистику LUMA");},
             Msg::Cmd(c) => self.cmd(c),
             Msg::Remote { request, .. } if request != self.ynison.remote_request || self.ynison.session.is_none() => {}
             Msg::Remote { paused, res, .. } => {
@@ -382,6 +433,8 @@ impl Engine {
                 Ok(acc) => {
                     self.account_retry = None;
                     self.uid = acc.uid.clone();
+                    self.day=chrono::Local::now().num_days_from_ce();
+                    let _=self.journal.send(Task::Account(self.uid.clone()));
                     {
                         let mut s = self.sh();
                         s.status = Status::Ready;
@@ -455,7 +508,8 @@ impl Engine {
                     Ok(b) => self.on_batch(b, replace),
                     Err(e) => {
                         self.error(format!("Не удалось получить треки волны: {e}"));
-                        self.wave.retry_at = Some(Instant::now() + Duration::from_secs(5));
+                        if self.filtering(){self.wave.filtered_batches+=1;}
+                        if self.wave.filtered_batches<3 {self.wave.retry_at = Some(Instant::now() + Duration::from_secs(5));}
                     }
                 }
             }
@@ -543,6 +597,28 @@ impl Engine {
             self.ynison.cancel_remote();
         }
         match c {
+            Cmd::Fade(seconds)=>self.modes.set_fade(seconds),
+            Cmd::Sleep(m,f)=>if m>=0||self.loaded {
+                self.modes.timer(m,f,Instant::now());
+                if m==0 {self.sleep_gain.store(1f32.to_bits(),std::sync::atomic::Ordering::Relaxed);}
+                self.sleep_tick();
+            }
+            Cmd::Review(tab,done)=>{let _=self.journal.send(Task::Review(tab,self.likes.clone(),self.dislikes.clone(),done));}
+            Cmd::ClearJournal=>if !self.uid.is_empty(){
+                self.capture_time();
+                self.today.clear();
+                self.run.elapsed=0;
+                let _=self.journal.send(Task::Clear);
+                self.sh().journal_revision+=1;
+            }
+            Cmd::Snapshot(done)=>done(self.q.snapshot()),
+            Cmd::NoRepeats(on)=>{
+                let retry=self.wave.filtered_batches>=3;
+                self.no_repeats=on;
+                if on {self.filter_wave();}
+                self.wave.filtered_batches=0;
+                if retry && self.q.is_wave(){self.fetch_batch();}
+            }
             Cmd::Login(token) => {
                 self.account_generation = self.account_generation.wrapping_add(1);
                 self.account_retry = None;
@@ -581,6 +657,10 @@ impl Engine {
             Cmd::Resume => self.resume(),
             Cmd::Leave(done) => {
                 self.discard_checkpoint();
+                self.capture_time();
+                let (tx,rx)=mpsc::channel();
+                let _=self.journal.send(Task::Flush(tx));
+                let _=rx.recv_timeout(Duration::from_secs(1));
                 self.leave(done);
             }
             Cmd::TransferDevice(target, done) => self.transfer_device(target, done),

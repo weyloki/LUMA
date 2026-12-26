@@ -1,5 +1,24 @@
 // LUMA · палитра и размеры настольного клиента.
 
+export component ThemeBackdrop inherits Rectangle {
+    in property <bool> show-live: true;
+    background: @linear-gradient(128deg, Theme.accent.with-alpha(0.16), transparent 52%, Theme.ribbon.with-alpha(0.12));
+    if !Theme.live-on && Theme.photo.width > 0: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Theme.photo;
+        image-fit: cover;
+    }
+    if !Theme.live-on && Theme.photo.width > 0: Rectangle {
+        background: #000.with-alpha(Theme.levels[14] / 100);
+    }
+    if Theme.live-on && show-live: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Theme.live-frame;
+    }
+}
+
 export global Theme {
     in-out property <[color]> paints;
     in-out property <[bool]> custom;
@@ -12,6 +31,10 @@ export global Theme {
     in property <image> wheel;
     in property <color> sample;
     in-out property <string> wallpaper;
+    in property <[int]> live: [0,0,60,45,18];
+    in property <image> live-frame;
+    out property <bool> live-on: live[0] > 0;
+    out property <bool> live-animated: live-on && live[2] > 0 && live[3] > 0;
     in-out property <image> photo;
     in property <bool> photo-loading;
     in property <bool> photo-error;

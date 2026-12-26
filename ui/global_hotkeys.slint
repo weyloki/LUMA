@@ -1,0 +1,60 @@
+import { App, T } from "state.slint";
+import { Theme } from "theme.slint";
+import { Chip } from "library.slint";
+
+component Caption inherits Text {
+    font-size: 14px;
+    color: Theme.ink;
+    wrap: word-wrap;
+}
+
+export component GlobalHotkeys inherits Rectangle {
+    background: #07091499;
+    TouchArea {}
+    Rectangle {
+        width: min(500px, parent.width - 32px);
+        height: min(488px, parent.height - 70px);
+        border-radius: 22px;
+        background: Theme.popup;
+        VerticalLayout {
+            padding: 20px;
+            spacing: 10px;
+            HorizontalLayout {
+                height: 34px;
+                Caption { font-size: 21px; font-weight: 700; text: T.t("Глобальные"); }
+                Chip {
+                    width: 40px;
+                    label: "×";
+                    clicked => { App.global-open = false; App.global-row = -1; }
+                }
+            }
+            Flickable {
+                mouse-drag-pan-enabled: false;
+                content-height: body.preferred-height;
+                body := VerticalLayout {
+                    width: parent.width;
+                    alignment: start;
+                    spacing: 8px;
+                    Caption { text: T.t("Выберите действие и нажмите Ctrl или Alt с буквой или цифрой. Можно добавить Shift."); }
+                    for action[i] in [
+                        T.t("Пауза / Продолжить"), T.t("Предыдущая песня"), T.t("Следующая песня"),
+                        T.t("Лайк"), T.t("Увеличить громкость"), T.t("Уменьшить громкость"), T.t("Выключить звук")
+                    ]: HorizontalLayout {
+                        spacing: 8px;
+                        height: 34px;
+                        Caption { text: action; vertical-alignment: center; }
+                        Chip {
+                            width: 162px;
+                            selected: App.global-row == i;
+                            label: App.global-row == i ? "…" : App.global-labels[i];
+                            clicked => { App.global-row = i; }
+                        }
+                        Chip { width: 40px; label: "×"; clicked => { App.clear-global(i); } }
+                    }
+                    if App.global-message != "": Caption { text: App.global-message; color: Theme.focus; }
+                    Chip { label: T.t("Сбросить все глобальные сочетания"); clicked => { App.clear-global(-1); } }
+                }
+            }
+        }
+    }
+}

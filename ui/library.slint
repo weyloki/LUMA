@@ -1,0 +1,155 @@
+import {App,T} from "state.slint";
+import {Theme} from "theme.slint";
+
+export component Chip inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected;
+    in property <bool> disabled;
+    callback clicked();
+    height: 34px;
+    horizontal-stretch: 1;
+    border-radius: 12px;
+    opacity: disabled ? 0.48 : 1;
+    background: selected ? Theme.accent.with-alpha(0.32) : area.has-hover ? Theme.accent.with-alpha(0.22) : Theme.ink.with-alpha(0.075);
+    Text {
+        x: 8px; width: parent.width - 16px;
+        text: root.label;
+        font-size: 13px; font-weight: 600;
+        color: Theme.ink; horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+    }
+    area := TouchArea { enabled: !root.disabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+component Note inherits Text {
+    color: Theme.ink; font-size: 14px; wrap: word-wrap;
+}
+export component EntryPoints inherits HorizontalLayout {
+    spacing: 8px; height: 34px;
+    Chip { label: T.t("Моя статистика"); clicked => { App.library-action("stats",0); } }
+    Chip { label: T.t("Умные плейлисты"); clicked => { App.library-action("mix",0); } }
+}
+export component Avoid inherits Chip {
+    selected: App.no-repeats;
+    label: (App.no-repeats ? "✓  " : "") + T.t("Не повторять сегодня");
+    clicked => { App.library-action("avoid",App.no-repeats ? 0 : 1); }
+}
+export component WaveEmpty inherits Rectangle {
+    height: 104px;
+    background: Theme.popup; border-radius: 18px;
+    VerticalLayout {
+        padding: 14px; spacing: 10px;
+        Note { text: T.t("Эти рекомендации уже звучали сегодня"); horizontal-alignment: center; }
+        HorizontalLayout {
+            spacing: 8px;
+            Chip { label: T.t("Разрешить повторы"); clicked => { App.library-action("avoid",0); } }
+            Chip { label: T.t("Попробовать ещё раз"); clicked => { App.library-action("avoid",1); } }
+        }
+    }
+}
+export component LibraryPanel inherits Rectangle {
+    background: #07091488;
+    TouchArea { clicked => { if !App.copy-busy { App.library-panel = 0; } } }
+    Rectangle {
+        width: min(root.width - 32px, App.library-panel == 3 ? 490px : 720px);
+        height: min(root.height - 72px, App.library-panel == 3 ? 365px : 674px);
+        background: Theme.popup; border-radius: 22px;
+        TouchArea {}
+        VerticalLayout {
+            padding: 22px; spacing: 14px;
+            HorizontalLayout {
+                height: 36px; spacing: 10px;
+                Text {
+                    color: Theme.ink; font-size: 22px; font-weight: 700;
+                    text: App.library-panel == 1 ? T.t("Моя статистика") : App.library-panel == 2 ? T.t("Умные плейлисты") : T.t("Сохранить как плейлист");
+                    overflow: elide;
+                }
+                Chip { width: 40px; label: "×"; disabled: App.copy-busy; clicked => { App.library-panel = 0; } }
+            }
+            if App.library-panel == 1: HorizontalLayout {
+                height: 34px; spacing: 8px;
+                for name[i] in [T.t("Неделя"),T.t("Месяц"),T.t("Год")]: Chip {
+                    selected: App.library-tab == i; label: name; clicked => { App.library-action("stats",i); }
+                }
+            }
+            if App.library-panel == 1: Flickable {
+                mouse-drag-pan-enabled: false;
+                content-height: body.preferred-height;
+                body := VerticalLayout {
+                    width: parent.width; spacing: 12px; alignment: start;
+                    Note { text: App.stat-dates + "    ·    " + T.t("Данные с ") + App.stat-since; }
+                    Note { font-size: 20px; font-weight: 700; text: App.stat-time + "     " + T.t("Разных треков") + "   " + App.stat-count; }
+                    if App.stat-count == 0: Note { text: T.t("Включите музыку в LUMA. Время появится после начала воспроизведения."); }
+                    Note { text: App.library-tab == 2 ? T.t("Активность по месяцам") : T.t("Активность по дням"); }
+                    HorizontalLayout {
+                        height: 86px; spacing: 3px;
+                        for value[i] in App.activity: Rectangle {
+                            horizontal-stretch: 1;
+                            Rectangle {
+                                y: 66px - self.height; height: max(2px, value * 66px);
+                                background: value > 0 ? Theme.focus : Theme.ink.with-alpha(0.13); border-radius: 3px;
+                            }
+                            Text { y: 70px; text: App.library-tab == 1 && mod(i,5) != 0 ? "" : i+1; font-size: 10px; color: Theme.ink; horizontal-alignment: center; }
+                        }
+                    }
+                    Note { text: T.t("Топ треков"); font-weight: 700; }
+                    for row[i] in App.rank-tracks: Chip { label: (i+1) + "   " + row; clicked => { App.library-action("track",i); } }
+                    Note { text: T.t("Топ артистов"); font-weight: 700; }
+                    for row[i] in App.rank-artists: Chip { label: (i+1) + "   " + row; clicked => { App.library-action("artist",i); } }
+                    Note { text: T.t("Топы обновляются после 30 секунд или половины короткого трека. LUMA хранит на устройстве сведения о треках, время и число прослушиваний по дням для этого аккаунта."); }
+                    Chip { label: App.clear-ask ? T.t("Удалить всю статистику этого аккаунта?") : T.t("Очистить журнал"); clicked => { if App.clear-ask { App.library-action("clear",0); } else { App.clear-ask = true; } } }
+                    if App.clear-ask: Chip { label: T.t("Отменить"); clicked => { App.clear-ask = false; } }
+                }
+            }
+            if App.library-panel == 2: VerticalLayout {
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 6px; height: 34px;
+                    for name[i] in [T.t("Любимые"),T.t("Давно не слышал"),T.t("Недавно открыл")]: Chip {
+                        selected: App.library-tab == i; label: name; clicked => { App.library-action("mix",i); }
+                    }
+                }
+                Note { text: App.library-tab == 0 ? T.t("До 50 лайкнутых треков, которые вы чаще всего слушали в LUMA за 30 дней.") : App.library-tab == 1 ? T.t("Лайкнутые треки с последним прослушиванием в LUMA не менее 30 дней назад.") : T.t("Первое засчитанное прослушивание в LUMA за последние 14 дней."); }
+                if App.mix-loading || App.mix-error || App.mix-rows.length == 0: Note { text: App.mix-loading ? T.t("Загрузка…") : App.mix-error ? T.t("Не удалось проверить доступность. Выберите подборку ещё раз.") : T.t("Пока мало данных. Подборки появятся, когда вы послушаете музыку в LUMA."); }
+                if !App.mix-loading && App.mix-rows.length > 0: HorizontalLayout {
+                    height: 34px; spacing: 6px;
+                    Chip { label: T.t("Слушать"); selected: true; clicked => { App.library-action("listen",0); } }
+                    Chip { label: T.t("Перемешать"); clicked => { App.library-action("random",0); } }
+                    Chip { label: T.t("Сохранить как плейлист"); clicked => { App.library-action("save-mix",0); } }
+                }
+                mix := Flickable {
+                    mouse-drag-pan-enabled: false;
+                    content-height: App.mix-loading ? 0px : App.mix-rows.length * 38px;
+                    property <int> first: max(0,floor(-self.content-y / 38px));
+                    for j in max(0,min(18,App.mix-rows.length - mix.first)): Chip {
+                        property <int> index: mix.first + j;
+                        visible: !App.mix-loading; y: self.index * 38px; width: mix.width;
+                        label: App.mix-rows[self.index]; clicked => { App.library-action("listen",self.index); }
+                    }
+                }
+            }
+            if App.library-panel == 3: VerticalLayout {
+                spacing: 12px; alignment: start;
+                Rectangle {
+                    height: 42px; border-width: 1px; border-color: Theme.focus; border-radius: 10px;
+                    TextInput { x: 12px; width: parent.width - 24px; text <=> App.copy-title; color: Theme.ink; enabled: !App.copy-locked; single-line: true; font-size: 16px; }
+                }
+                if App.copy-has-history: HorizontalLayout {
+                    spacing: 6px; height: 34px;
+                    for option[i] in [T.t("Вся очередь"),T.t("С текущего трека")]: Chip {
+                        label: option; selected: (i == 1) == App.copy-tail; disabled: App.copy-locked;
+                        clicked => { App.copy-tail = i == 1; App.library-action("count",0); }
+                    }
+                }
+                Chip { label: (App.copy-unique ? "✓  " : "") + T.t("Убрать дубли"); selected: App.copy-unique; disabled: App.copy-locked;
+                    clicked => { App.copy-unique = !App.copy-unique; App.library-action("count",0); } }
+                Note { text: T.t("Треков") + "   " + App.copy-count + (App.copy-locked ? "    ·    " + T.t("Сохранено") + "   " + App.copy-saved : ""); }
+                if App.copy-failed: Note { text: T.t("Запись прервана. При повторе LUMA сверит порядок с сервером."); }
+                if !App.copy-success: Chip {
+                    label: App.copy-busy ? T.t("Сохранение…") : App.copy-failed ? T.t("Попробовать ещё раз") : T.t("Сохранить");
+                    disabled: App.copy-busy || App.copy-title == "" || App.copy-count == 0; selected: true;
+                    clicked => { App.library-action("save",0); }
+                }
+                if App.copy-success: Chip { label: T.t("Открыть плейлист"); selected: true; clicked => { App.library-action("open",0); } }
+            }
+        }
+    }
+}

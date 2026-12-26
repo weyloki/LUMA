@@ -300,6 +300,10 @@ impl Api {
     /// Добавляет треки в начало плейлиста или в конец (`ADD_TO_END`) одним запросом.
     pub fn add_to_playlist(&self, uid: &str, kind: &str, tracks: &[Track]) -> Res<()> {
         let v = self.get(&format!("/users/{uid}/playlists/{kind}"), &[])?;
+        self.insert_tracks(uid,kind,tracks,&v,ADD_TO_END.load(std::sync::atomic::Ordering::Relaxed))
+    }
+
+    pub(super) fn insert_tracks(&self,uid:&str,kind:&str,tracks:&[Track],v:&Value,append:bool)->Res<()> {
         let revision = v.get("revision").and_then(|r| r.as_u64()).unwrap_or(1).to_string();
         let items: Vec<_> = tracks
             .iter()
@@ -311,7 +315,7 @@ impl Api {
                 item
             })
             .collect();
-        let at = if ADD_TO_END.load(std::sync::atomic::Ordering::Relaxed) {
+        let at = if append {
             v.get("trackCount").and_then(|n| n.as_u64()).unwrap_or(0)
         } else {
             0

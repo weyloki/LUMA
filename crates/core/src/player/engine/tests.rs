@@ -390,3 +390,67 @@ fn stream_and_decode() {
     let samples = dec.take(44100).count();
     assert!(samples > 1000);
 }
+
+#[test]
+fn filters_only_automatic_wave_and_stops_after_three_batches() {
+    let mut e=Engine::new(mpsc::channel().0,Default::default(),Default::default(),Arc::new(||{}),Default::default());
+    e.cmd(Cmd::NoRepeats(true));
+    let mut t=crate::api::parse_track(&serde_json::json!({"id":8,"title":"Test"})).unwrap();
+    t.batch_id="test".into();
+    e.today.insert(t.id.clone());
+    e.q.queue.push_back(t.clone());
+    e.prefetching=Some(PrefetchKey::current(&t.id));
+    e.prefetch_next();
+    assert!(e.q.queue.is_empty());
+    for _ in 0..3 {
+        e.on_batch(crate::api::Batch{tracks:vec![t.clone(),t.clone()],liked:vec![],batch_id:"b".into(),session:String::new(),seeds:vec![]},false);
+    }
+    e.sync();
+    assert!(e.sh().wave_exhausted && !e.wave.fetching && e.wave.listen.is_none());
+    e.q.queue.push_back(t.clone());
+    e.cmd(Cmd::Jump(0));
+    assert_eq!(e.q.current.as_ref().unwrap().id,"8");
+    e.cmd(Cmd::NoRepeats(false));
+    e.sync();
+    assert!(!e.sh().wave_exhausted);
+    e.q.source=Source::List{kind:crate::player::ListKind::Tracks,id:"trailer:123".into(),title:"test".into()};
+    e.begin_run();
+    assert!(e.run.track.is_none());
+}
+
+#[test]
+fn sleep_precedes_repeat_and_preserves_manual_volume(){
+    let mut e=Engine::new(mpsc::channel().0,Default::default(),Default::default(),Arc::new(||{}),Default::default());
+    e.loaded=true;e.paused=false;e.sh().duration=60.;e.held_pos=Some(55.);
+    e.crossfade=Duration::from_secs(8);
+    e.cmd(Cmd::Sleep(-1,15));
+    assert!(!e.crossfade_due());
+    assert!(f32::from_bits(e.sleep_gain.load(std::sync::atomic::Ordering::Relaxed))<0.4);
+    e.cmd(Cmd::Volume(0.27));
+    e.cmd(Cmd::Sleep(0,0));
+    assert_eq!(e.volume,0.27);
+    assert_eq!(f32::from_bits(e.sleep_gain.load(std::sync::atomic::Ordering::Relaxed)),1.);
+    e.q.repeat=Repeat::One;
+    e.cmd(Cmd::Sleep(-1,5));
+    e.finish_track();
+    assert!(e.paused);
+    assert_eq!(e.q.repeat,Repeat::One);
+    assert_eq!(e.held_pos,Some(0.));
+}
+
+#[test]
+fn shuffled_snapshot_owns_history_and_intentional_duplicates(){
+    let mut q=QueueState::default();
+    let t=|id|crate::api::parse_track(&serde_json::json!({"id":id,"title":"test"})).unwrap();
+    q.prepare_play_list(vec![t(1),t(2),t(2),t(3)],0,After::Loop);
+    q.set_shuffle(true);
+    q.current=q.queue.pop_front();
+    q.push_current_to_history();
+    q.current=q.queue.pop_front();
+    let copy=q.snapshot();
+    let ids:Vec<_>=q.history.iter().chain(&q.current).chain(&q.queue).map(|t|t.id.clone()).collect();
+    q.reset();
+    assert_eq!(copy.select(true,false).tracks.len(),3);
+    assert_eq!(copy.select(false,true).tracks.len(),3);
+    assert_eq!(copy.tracks.iter().map(|t|t.id.clone()).collect::<Vec<_>>(),ids);
+}

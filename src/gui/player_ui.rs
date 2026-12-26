@@ -119,6 +119,8 @@ impl Ctx {
         }
         let started = self.st.borrow().started;
         app.set_has_track(started && s.track.is_some());
+        self.library_sync(&app,&s);
+        self.sync_modes(&app,&s);
         app.set_playing(s.playing);
         app.set_user_paused(s.paused);
         self.platform.update_taskbar(ui.window(), started && s.track.is_some(), s.playing);
@@ -169,9 +171,9 @@ impl Ctx {
             self.st.borrow_mut().lyrics.track = tid;
             self.reset_lyrics();
         }
-        self.update_lyric_current(s.position);
         if app.get_fullscreen() && app.get_fs_mode() == 2 {
             self.sync_lyrics();
+            self.update_lyric_current(s.position);
         }
         let Some(t) = s.track.filter(|_| started) else {
             app.set_title(SharedString::new());
@@ -205,9 +207,7 @@ impl Ctx {
                 ui.global::<super::Theme>().set_track(from_hsl(h,s.clamp(36.,78.),if ui.global::<super::Theme>().get_dark(){72.}else{53.}));
                 app.set_accent(rgb(c));
             } else {ui.global::<super::Theme>().set_track(Default::default());}
-            if app.get_classic() {
-                app.set_cover_big(Image::default());
-            }
+            app.set_cover_big(Image::default());
             if app.get_fullscreen() || (app.get_mini() && app.get_classic()) {
                 self.load_cover_big();
             }

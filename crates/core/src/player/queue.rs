@@ -43,6 +43,13 @@ pub(super) struct QueueState {
 }
 
 impl QueueState {
+    pub(super) fn snapshot(&self)->crate::api::snapshot::PlaylistCopy {
+        let start=self.history.len().saturating_sub(self.list_history);
+        let mut tracks=self.history[start..].to_vec();
+        let current=tracks.len();
+        tracks.extend(self.current.iter().chain(&self.queue).cloned());
+        crate::api::snapshot::PlaylistCopy{tracks,current,..Default::default()}
+    }
     pub fn reset(&mut self) {
         self.queue.clear();
         self.returned = 0;

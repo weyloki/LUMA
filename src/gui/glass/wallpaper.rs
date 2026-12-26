@@ -7,10 +7,20 @@ use std::sync::mpsc::{sync_channel, SyncSender, TryRecvError};
 
 type Pixels = SharedPixelBuffer<Rgba8Pixel>;
 type Frame = (Pixels, i32);
+const GIF_CACHE_BYTES: usize = 48 << 20;
+
+fn background_bounds(blur: i32, gif: bool) -> (u32, u32) {
+    if !gif || blur <= 0 {
+        return (1600, 1000);
+    }
+    // После уменьшения оставляем радиус размытия около 1,2 пикселя.
+    // При blur=6 даже 170 кадров помещаются в кэш и размываются один раз.
+    let width = (1920 / blur).clamp(160, 800) as u32;
+    (width, width * 5 / 8)
+}
 
 fn pixels(mut img: DynamicImage, blur: i32, gif: bool) -> Pixels {
-    // Размытый фон не требует полного разрешения. Маленькие GIF увеличит сам рендерер.
-    let (w, h) = if gif && blur > 0 { (800, 500) } else { (1600, 1000) };
+    let (w, h) = background_bounds(blur, gif);
     if img.width() > w || img.height() > h {
         img = img.thumbnail(w, h);
     }
@@ -52,7 +62,7 @@ fn decode<R: BufRead + Seek>(
             let img = pixels(DynamicImage::ImageRgba8(frame.into_buffer()), blur, true);
             count += 1;
             if cacheable {
-                if count <= 512 && count * img.as_bytes().len() <= 48 << 20 {
+                if count <= 512 && count * img.as_bytes().len() <= GIF_CACHE_BYTES {
                     cache.push((img.clone(), delay));
                 } else {
                     cache.clear();
@@ -125,6 +135,15 @@ mod tests {
     use super::*;
     use image::{codecs::gif::GifEncoder, Delay, Rgba, RgbaImage};
     use std::{io::Cursor, time::Duration};
+
+    #[test]
+    fn blurred_gif_fits_in_cache_without_resizing_stills_or_sharp_gifs() {
+        assert_eq!(background_bounds(6, false), (1600, 1000));
+        assert_eq!(background_bounds(0, true), (1600, 1000));
+        let frame = pixels(DynamicImage::new_rgba8(540, 359), 6, true);
+        assert!(170 * frame.as_bytes().len() <= GIF_CACHE_BYTES);
+        assert!((frame.width() as f32 / frame.height() as f32 - 540. / 359.).abs() < 0.01);
+    }
 
     #[test]
     fn static_images_have_no_timer_and_bad_gifs_are_rejected() {

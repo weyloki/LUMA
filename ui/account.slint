@@ -563,13 +563,13 @@ export component SettingsPage inherits Rectangle {
                 title: T.t("Режим работы");
                 ModeOption {
                     title: T.t("Плавный");
-                    desc: T.t("Воспроизводить GIF и показывать анимации, если они включены");
+                    desc: T.t("Живые фоны, винил и GIF движутся, если разрешены анимации");
                     selected: App.smooth;
                     clicked => { App.setting("mode:smooth"); }
                 }
                 ModeOption {
                     title: T.t("Лёгкий");
-                    desc: T.t("Без анимаций и движения GIF, расходует меньше памяти");
+                    desc: T.t("Статичные фоны, винил и GIF. Меньше нагрузка, текст песен обновляется");
                     selected: !App.smooth;
                     clicked => { App.setting("mode:lite"); }
                 }

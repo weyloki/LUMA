@@ -7,7 +7,15 @@ export component Ribbon inherits Rectangle {
     clip: true;
     in property <bool> moving;
     property <color> tint: Theme.ribbon;
-    property <float> drift: moving && Theme.awake && App.motion && App.wave-motion && Theme.glass ? sin(animation-tick() / 48ms * 1deg) : 0;
+    // Медленное движение лент в ритме кадров «Моей волны». На паузе сохраняем фазу.
+    property <float> phase;
+    property <float> drift: App.motion && App.wave-motion && Theme.glass ? sin(phase * 1deg) : 0;
+    Timer {
+        interval: 40ms;
+        running: root.moving && Theme.awake && App.playing && App.motion && App.wave-motion
+            && Theme.glass && !App.logged-out;
+        triggered => { root.phase = mod(root.phase + 40 / 48, 360); }
+    }
     for i in 4: Path {
         x: -32px + root.drift * (i - 2) * 10px;
         width: parent.width + 64px;

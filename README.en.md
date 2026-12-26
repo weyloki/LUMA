@@ -24,6 +24,21 @@ Listen to My Wave and your playlists. Customize colors, wallpaper and panel opac
 
 Try searching for **Идеальный бит**, the playlist pictured above. Click **Trailer** to preview short clips or **Play** to start the playlist. Click the pin to keep it in your sidebar. Click the heart next to a track to add it to your favorites.
 
+## New in LUMA 1.2.6
+
+**Smooth mode** uses the GPU when available. Blurred GIFs take up less cache space and need less repeated decoding. In full screen, LUMA skips drawing the page behind the player. Animation settings take effect immediately. LUMA selects the renderer at startup. If you encounter graphics driver issues, quit LUMA from the tray and run `LUMA-Liquid.exe --software`.
+
+Open **My statistics** in **Collection**, or under albums and playlists in Classic. Choose the current week starting on Monday, month or year. Select a top track to play it or an artist to open their page.
+
+LUMA counts audio played locally, excluding pauses, jumps and trailers. Each start counts once after 30 seconds or half of a shorter track. Earlier listening hours are not inferred from Yandex history. Each account has a local `listens-….json` file with track metadata, daily listening times and play counts. Use **Clear journal** and confirm to erase it.
+
+- **Smart playlists** include up to 50 most played liked tracks in the past 30 days, liked tracks last heard at least 30 days ago and tracks first counted by LUMA in the last 14 days. The player checks availability through the Yandex Music catalog.
+- In **My Wave** settings, enable **Do not repeat today**. If recommendations run out, allow repeats or try again.
+- Choose **Save as playlist** in the queue. Start at the current track or save the entire loaded queue. Removing duplicates is optional. Keep the dialog open to resume after a failed batch.
+- In **Settings → Sound and playback**, set the sleep timer to the end of the current track. Choose a fade of 0, 5, 15 or 30 seconds.
+- On Windows, assign global shortcuts in **Settings → Hotkeys** with Ctrl or Alt and a letter or digit. Shift is optional.
+- Select waves, particles or a gradient under **Appearance → Background**. Switch back to **File** to restore your image. Choose vinyl in the full-screen player. The record scales with the window. The glow matches the cover and responds to bass, while the tonearm follows playback. Light mode and disabled animations keep effects still.
+
 ## Appearance and audio
 
 | Settings → Appearance | Player bar → sliders icon |
@@ -38,9 +53,9 @@ Under **Цвета** (Colors), select an element and drag the marker around the 
 <details>
 <summary><b>Save and share a theme</b></summary>
 
-Under **Темы → Мои темы** (My themes), name your theme, click **Сохранить тему** (Save theme), then **Применить** (Apply). To share it, click **Экспорт…** and choose a new `.json` file. LUMA leaves out the wallpaper and its local path.
+Under **Темы → Мои темы** (My themes), name your theme, click **Сохранить тему** (Save theme), then **Применить** (Apply). To share it, click **Экспорт…** and choose a new `.json` file. LUMA embeds the selected image or GIF (up to 32 MiB) without its local path. For waves, particles or gradients, LUMA shares the effect settings and leaves out any hidden image.
 
-On another PC, click **Импорт…**, select your file and click **Применить**. Your existing wallpaper stays in place. Click **Отменить** (Cancel) to undo the preview.
+On another PC, click **Импорт…** and select the JSON file. LUMA saves the embedded wallpaper in its data folder. Themes without an embedded image keep your existing wallpaper file. Click **Применить** (Apply) to keep the changes or **Отменить** (Cancel) to undo the preview.
 
 </details>
 

@@ -24,7 +24,24 @@ impl FadeOut {
 }
 
 /// Источник, громкость которого нарастает в начале и уходит по команде [`FadeOut`].
+// Счётчик у каждого источника. При кроссфейде читаем только новый.
+#[derive(Default)]
+pub struct Meter {
+    samples: std::sync::atomic::AtomicU64,
+    rate: AtomicU32,
+}
+impl Meter {
+    pub fn millis(&self)->u64 {
+        self.samples.load(Ordering::Relaxed)*1000/u64::from(self.rate.load(Ordering::Relaxed).max(1))
+    }
+}
 pub struct Fade<S> {
+    meter: Arc<Meter>,
+    samples: u64,
+    sleep: Option<Arc<AtomicU32>>,
+    envelope: f32,
+    target: f32,
+    ramp: f32,
     inner: S,
     out: Arc<FadeOut>,
     gain: f32,
@@ -38,7 +55,16 @@ impl<S: Source<Item = f32>> Fade<S> {
     pub fn new(inner: S, fade_in: Duration, out: Arc<FadeOut>) -> Self {
         let step = step_for(&inner, fade_in);
         let gain = if step > 0.0 { 0.0 } else { 1.0 };
-        Fade { inner, out, gain, step, fading_out: false, count: 0 }
+        let ramp=step_for(&inner,Duration::from_millis(100));
+        Fade { inner, out, gain, step, fading_out: false, count: 0, meter:Default::default(), samples:0, sleep:None,envelope:1.,target:1.,ramp }
+    }
+    pub fn monitor(mut self,meter:Arc<Meter>,sleep:Arc<AtomicU32>)->Self {
+        meter.rate.store(self.inner.sample_rate()*self.inner.channels() as u32,Ordering::Relaxed);
+        self.meter=meter;
+        self.target=f32::from_bits(sleep.load(Ordering::Relaxed));
+        self.envelope=self.target;
+        self.sleep=Some(sleep);
+        self
     }
 }
 
@@ -72,10 +98,22 @@ impl<S: Source<Item = f32>> Iterator for Fade<S> {
                 self.step = 0.0;
             }
         }
-        Some(self.inner.next()? * self.gain)
+        let sample=self.inner.next()?;
+        self.samples+=1;
+        if self.samples.is_multiple_of(256) {
+            self.meter.samples.store(self.samples,Ordering::Relaxed);
+            if let Some(s)=&self.sleep {self.target=f32::from_bits(s.load(Ordering::Relaxed));}
+        }
+        if self.envelope!=self.target {
+            self.envelope+=(self.target-self.envelope).clamp(-self.ramp,self.ramp);
+        }
+        Some(sample*self.gain*self.envelope)
     }
 }
 
+impl<S> Drop for Fade<S> {
+    fn drop(&mut self){ self.meter.samples.store(self.samples,Ordering::Relaxed); }
+}
 impl<S: Source<Item = f32>> Source for Fade<S> {
     fn current_frame_len(&self) -> Option<usize> {
         self.inner.current_frame_len()
@@ -96,4 +134,22 @@ impl<S: Source<Item = f32>> Source for Fade<S> {
     fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
         self.inner.try_seek(pos)
     }
+}
+
+#[cfg(test)]
+#[test]
+fn samples_ignore_position_jump_and_ramp_on_cancel() {
+    let meter=Arc::new(Meter::default());
+    let sleep=Arc::new(AtomicU32::new(1f32.to_bits()));
+    let src=rodio::buffer::SamplesBuffer::new(1,8000,vec![1f32;8000*200]);
+    let mut source=Fade::new(src,Duration::ZERO,Arc::default()).monitor(meter.clone(),sleep.clone());
+    assert_eq!(source.by_ref().take(240000).count(),240000);
+    source.try_seek(Duration::from_secs(150)).unwrap();
+    assert_eq!(source.by_ref().take(240000).count(),240000);
+    assert_eq!(meter.millis(),60000);
+    sleep.store(0.2f32.to_bits(),Ordering::Relaxed);
+    assert!((source.nth(1300).unwrap()-0.2).abs()<0.001);
+    sleep.store(1f32.to_bits(),Ordering::Relaxed);
+    assert!(source.next().unwrap()<0.21);
+    assert_eq!(source.nth(1300),Some(1.));
 }

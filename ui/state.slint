@@ -15,6 +15,42 @@ export global T {
 }
 
 export global App {
+    callback library-action(string,int);
+    in-out property <bool> global-open;
+    in-out property <int> global-row: -1;
+    in property <[string]> global-labels;
+    in property <string> global-message;
+    callback clear-global(int);
+    in property <bool> vinyl;
+    in property <float> disc-angle;
+    in property <float> disc-pulse;
+    in property <image> disc-surface;
+    in-out property <int> library-panel;
+    in property <int> library-tab;
+    in property <bool> no-repeats;
+    in property <bool> wave-empty;
+    in-out property <bool> clear-ask;
+    in property <string> stat-dates;
+    in property <string> stat-since;
+    in property <string> stat-time;
+    in property <int> stat-count;
+    in property <[float]> activity;
+    in property <[string]> rank-artists;
+    in property <[string]> rank-tracks;
+    in property <[string]> mix-rows;
+    in property <bool> mix-loading;
+    in property <bool> mix-error;
+    out property <string> mix-name: library-tab == 0 ? T.t("Любимые") : library-tab == 1 ? T.t("Давно не слышал") : T.t("Недавно открыл");
+    in-out property <string> copy-title;
+    in-out property <bool> copy-tail;
+    in-out property <bool> copy-unique;
+    in property <bool> copy-has-history;
+    in property <bool> copy-busy;
+    in property <bool> copy-locked;
+    in property <bool> copy-success;
+    in property <bool> copy-failed;
+    in property <int> copy-count;
+    in property <int> copy-saved;
     in-out property <Page> page: Page.wave;
     in property <bool> maximized;
     // Слой на всё окно на один кадр: Slint перерисовывает место, где элемент появился и исчез,
@@ -500,11 +536,17 @@ export global App {
     in property <bool> log-volume;
     in property <bool> wave-motion;
     in property <bool> visualizer;
+    // На странице волны нет нижнего плеера, в Classic спектр есть только на весь экран.
+    out property <bool> spectrum-visible: visualizer && has-track &&
+        (fullscreen ? !vinyl : !classic && page != Page.wave);
     in property <[float]> spectrum;
     in property <bool> cache-busy;
     in property <int> sleep-minutes;
     in property <string> sleep-left;
     callback sleep-timer(int);
+    in-out property <int> sleep-fade;
+    callback fade-timer(int);
+    in property <int> sleep-seconds;
     in property <bool> crossfade;
     in property <int> crossfade-secs;
     // Режим работы: «Плавный» — анимации и кэш слоёв, «Лёгкий» — без них.

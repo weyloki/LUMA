@@ -1,6 +1,7 @@
 // Классические окна: текст песни, выбор плейлиста, название и удаление плейлиста, эквалайзер,
 // страница горячих клавиш. Размеры сняты с 4.54.
 
+import { Chip } from "library.slint";
 import { Cover, Field, Icon, ScrollBar } from "widgets.slint";
 import { App, Dialogs, T } from "state.slint";
 import { Classic, ClassicLabel, CIcons, Combo, PageTitle } from "classic_base.slint";
@@ -514,6 +515,7 @@ export component ClassicHotkeys inherits Rectangle {
             y: 183.2px;
             width: root.content-w;
             alignment: start;
+            if !App.linux: Chip { width: 190px; label: T.t("Глобальные"); clicked => { App.shortcut-row = -1; App.global-row = -1; App.global-open = true; } }
             for item[i] in App.shortcuts: Rectangle {
                 height: 44px;
                 HorizontalLayout {

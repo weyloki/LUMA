@@ -1,7 +1,9 @@
 //! Движок воспроизведения: очередь, сессия волны, предзагрузка и аудиопоток.
 
 mod engine;
+pub mod journal;
 mod queue;
+pub use queue::shuffle as shuffle_tracks;
 pub mod trailer;
 mod wave_session;
 
@@ -101,6 +103,10 @@ pub struct Shared {
     pub format: String,
     /// Сколько прослушиваний принял сервер: по нему обновляется история.
     pub plays_sent: u64,
+    pub wave_exhausted: bool,
+    pub journal_revision:u64,
+    pub sleep:(i32,u32),
+    pub mode_notice:(u64,&'static str),
 }
 
 /// Как положение ползунка громкости переводится в усиление.
@@ -112,6 +118,12 @@ pub enum Loudness {
 }
 
 pub enum Cmd {
+    Review(i32,journal::Review),
+    ClearJournal,
+    Sleep(i32,i32),
+    Fade(i32),
+    NoRepeats(bool),
+    Snapshot(Box<dyn FnOnce(crate::api::snapshot::PlaylistCopy)+Send>),
     Login(String),
     Logout,
     PlayPause,
@@ -182,6 +194,8 @@ impl Reaction {
 }
 
 enum Msg {
+    Today(String,i32,HashSet<String>,u64),
+    JournalError(String),
     Cmd(Cmd),
     Seek { seconds: f32, track_generation: u64, request: u64 },
     Account(u64, Res<Account>),

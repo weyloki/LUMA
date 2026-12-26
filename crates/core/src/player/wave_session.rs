@@ -174,6 +174,7 @@ pub(super) fn resolve_playing(api: &Api, p: Playing) -> Res<Option<Resume>> {
 
 #[derive(Default)]
 pub(super) struct WaveTracker {
+    pub filtered_batches:u8,
     pub seeds: Vec<String>,
     pub batch_id: String,
     /// Сессия ротора текущей волны; radioStarted уходит в неё, когда она появится.

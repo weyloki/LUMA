@@ -4,6 +4,7 @@ pub mod auth;
 pub mod catalog;
 pub mod client;
 pub mod collection;
+pub mod snapshot;
 pub mod history;
 pub mod landing;
 pub mod links;
@@ -27,3 +28,20 @@ pub use wave::{allow_explicit, session_event, wave_key, ALLOW_EXPLICIT, LESS_AI}
 pub(crate) use types::parse_artist;
 
 pub use types::parse_track;
+
+pub fn active_line(lines:&[SyncLine],pos:f32)->Option<usize>{
+    let i=lines.partition_point(|l|l.from<=pos).checked_sub(1)?;
+    (lines[i].from>=0. && lines[i].to.is_none_or(|to|pos<=to)).then_some(i)
+}
+
+#[cfg(test)]
+#[test]
+fn lyric_seek_and_gaps(){
+    let row=|from,to| SyncLine{from,to,text:"test".into()};
+    let lines=[row(0.,None),row(3.,Some(4.)),row(6.,None)];
+    assert_eq!(active_line(&lines,3.5),Some(1));
+    assert_eq!(active_line(&lines,5.),None);
+    assert_eq!(active_line(&lines,1.),Some(0));
+    assert_eq!(active_line(&[],0.),None);
+    assert_eq!(active_line(&[row(-1.,None)],1.),None);
+}

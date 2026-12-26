@@ -186,7 +186,7 @@ impl Default for LyricsState {
 
 #[derive(Default)]
 pub(super) struct PlaybackUiState {
-    pub sleep_until: Option<Instant>,
+    pub mode_notice:u64,
     pub spectrum: super::extras::Spectrum,
     pub queue_ids: Vec<String>,
     pub trailer: Option<Trailer>,

@@ -22,12 +22,20 @@ fn log_panics() {
 }
 
 fn main() -> Result<(), slint::PlatformError> {
-    platform::init_config();
+    // Диагностический запуск без общего профиля, мьютекса и автозапуска.
+    let isolated = std::env::args().any(|a| a == "--isolated");
+    if isolated {
+        let path = std::env::temp_dir().join(format!("LUMA-check-{}", std::process::id()));
+        if std::fs::create_dir(&path).is_err() { return Ok(()); }
+        yamusic_core::config::init(path.clone(), path, yamusic_core::config::Secrets::noop());
+    } else {
+        platform::init_config();
+    }
     log_panics();
     platform::init_process();
     // После обновления старая версия ещё закрывается: ждём её до 15 секунд.
     let after_update = std::env::args().any(|a| a == platform::update::AFTER_UPDATE);
-    let mut claimed = platform::sys::claim_instance();
+    let mut claimed = isolated || platform::sys::claim_instance();
     for _ in 0..60 {
         if claimed || !after_update {
             break;
@@ -40,17 +48,19 @@ fn main() -> Result<(), slint::PlatformError> {
         platform::sys::wake_existing();
         return Ok(());
     }
-    // Skia без видеокарты: память не зависит от драйвера (с OpenGL или D3D окно занимает
-    // в 2–3 раза больше). Режим работы («Плавный» или «Лёгкий») меняет только анимации
-    // и кэши и переключается на лету (gui::apply_mode).
-    slint::BackendSelector::new().backend_name("winit".into()).renderer_name("skia-software".into()).select()?;
+    // Slint выбирает поверхность один раз до создания окна. У Skia есть программный
+    // резерв при ошибке инициализации GPU. В лёгком режиме экономим память драйвера.
+    let cfg = yamusic_core::config::Config::load();
+    let software = cfg.mode == "lite" || std::env::args().any(|a| a == "--software");
+    let renderer = if software { "skia-software" } else { "skia" };
+    slint::BackendSelector::new().backend_name("winit".into()).renderer_name(renderer.into()).select()?;
     // По app_id (Wayland) и WM_CLASS (X11) окружение находит .desktop и значок.
     #[cfg(target_os = "linux")]
     slint::set_xdg_app_id("yamusic-rs")?;
-    if after_update {
-        platform::update::cleanup();
+    if !isolated {
+        if after_update { platform::update::cleanup(); }
+        platform::sys::refresh_autostart();
     }
-    platform::sys::refresh_autostart();
     let start_hidden = std::env::args().any(|a| a == "--tray");
-    gui::run(start_hidden)
+    gui::run(start_hidden, cfg)
 }

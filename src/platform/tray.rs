@@ -21,6 +21,7 @@ const RETRY_MAX: u32 = 30;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Event {
+    Global(usize),
     Toggle,
     Show,
     PlayPause,
@@ -42,6 +43,7 @@ pub struct MenuState {
 }
 
 struct Tray {
+    keys: [i32; 7],
     hwnd: HWND,
     icon: HICON,
     taskbar_created: u32,
@@ -114,7 +116,7 @@ fn allow_message(hwnd: HWND, msg: u32) {
 pub fn install(on_event: impl Fn(Event) + 'static, state: impl Fn() -> MenuState + 'static) {
     unsafe {
         let inst = GetModuleHandleW(null());
-        let class = wide(CLASS);
+        let class = if std::env::args().any(|a|a=="--isolated"){wide("LumaIsolatedTray")}else{wide(CLASS)};
         let mut wc: WNDCLASSW = std::mem::zeroed();
         wc.lpfnWndProc = Some(wndproc);
         wc.hInstance = inst;
@@ -130,7 +132,7 @@ pub fn install(on_event: impl Fn(Event) + 'static, state: impl Fn() -> MenuState
         let taskbar_created = RegisterWindowMessageW(msg.as_ptr());
         allow_message(hwnd, WM_TRAY);
         allow_message(hwnd, taskbar_created);
-        let tray = Tray { hwnd, icon, taskbar_created, failed: Cell::new(0), on_event: Rc::new(on_event), state: Box::new(state) };
+        let tray = Tray { keys: [0; 7],hwnd, icon, taskbar_created, failed: Cell::new(0), on_event: Rc::new(on_event), state: Box::new(state) };
         tray.add_icon();
         TRAY.with(|t| *t.borrow_mut() = Some(tray));
     }
@@ -140,11 +142,43 @@ pub fn remove() {
     let Some(t) = TRAY.with(|t| t.borrow_mut().take()) else { return };
     let nid = notify_data(t.hwnd, t.icon);
     unsafe {
+        for id in t.keys.into_iter().filter(|id|*id!=0){
+            windows_sys::Win32::UI::Input::KeyboardAndMouse::UnregisterHotKey(t.hwnd,id);
+        }
         Shell_NotifyIconW(NIM_DELETE, &nid);
         DestroyWindow(t.hwnd);
     }
 }
 
+/// Новый ID позволяет сохранить действующую регистрацию при конфликте.
+pub fn shortcut(row:usize,chord:&str)->bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
+    TRAY.with_borrow_mut(|tray|{
+        let Some(t)=tray else{return false};
+        let Some(&old) = t.keys.get(row) else { return false };
+        let mut next=0;
+        if !chord.is_empty(){
+            let mut mods=MOD_NOREPEAT;
+            let mut vk=0;
+            for part in chord.split('+'){
+                match part {
+                    "Ctrl"=>mods|=MOD_CONTROL,
+                    "Alt"=>mods|=MOD_ALT,
+                    "Shift"=>mods|=MOD_SHIFT,
+                    key if key.len()==1 && key.as_bytes()[0].is_ascii_alphanumeric()=>vk=key.as_bytes()[0] as u32,
+                    _=>return false,
+                }
+            }
+            if vk==0 || mods&(MOD_CONTROL|MOD_ALT)==0{return false}
+            next=100+row as i32;
+            if old==next {next+=10;}
+            if unsafe{RegisterHotKey(t.hwnd,next,mods,vk)}==0{return false}
+        }
+        if old!=0 {unsafe{UnregisterHotKey(t.hwnd,old);}}
+        t.keys[row]=next;
+        true
+    })
+}
 /// Установлен ли значок в трее.
 pub fn active() -> bool {
     TRAY.with(|t| t.borrow().is_some())
@@ -235,6 +269,11 @@ fn add_again() {
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
+        WM_HOTKEY=>{
+            let row=TRAY.with_borrow(|t|t.as_ref().and_then(|t|t.keys.iter().position(|&id|id!=0&&id==wp as i32)));
+            if let Some(i)=row{emit(Event::Global(i));}
+            0
+        }
         WM_TRAY => {
             match lp as u32 {
                 WM_LBUTTONUP => emit(Event::Toggle),
@@ -259,4 +298,34 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             DefWindowProcW(hwnd, msg, wp, lp)
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn hotkey_conflict_keeps_previous_registration() {
+    // Собственное скрытое окно без значка и без отправки клавиш активному приложению.
+    let class = wide("STATIC");
+    let hwnd = unsafe {
+        CreateWindowExW(0, class.as_ptr(), null(), 0, 0, 0, 0, 0, HWND_MESSAGE, null_mut(), GetModuleHandleW(null()), null())
+    };
+    assert!(!hwnd.is_null());
+    TRAY.with_borrow_mut(|t| *t=Some(Tray {
+        hwnd, keys: [0; 7], icon:null_mut(), taskbar_created:0, failed:Cell::new(0),
+        on_event:Rc::new(|_|{}), state:Box::new(||unreachable!())
+    }));
+    let free: Vec<_> = ('A'..='Z').map(|k|format!("Ctrl+Alt+Shift+{k}")).filter(|key|{
+        let ok=shortcut(0,key);
+        if ok{shortcut(0,"");}
+        ok
+    }).take(2).collect();
+    assert_eq!(free.len(),2);
+    assert!(shortcut(0,&free[0]));
+    assert!(shortcut(1,&free[1]));
+    assert!(!shortcut(1,&free[0]));
+    assert!(!shortcut(2,&free[1]));
+    assert!(shortcut(1,""));
+    assert!(shortcut(2,&free[1]));
+    assert!(shortcut(0,"") && shortcut(2,""));
+    TRAY.with_borrow_mut(|t|*t=None);
+    unsafe{DestroyWindow(hwnd);}
 }

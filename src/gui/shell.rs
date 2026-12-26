@@ -537,6 +537,8 @@ fn install_tray(ui: &AppWindow, player: &Player) {
                         }
                     }
                 }
+                #[cfg(windows)]
+                Event::Global(i)=>super::keys::global_press(i),
                 Event::Show => reveal(&ui),
                 Event::PlayPause => ui.global::<App>().invoke_play_pause(),
                 Event::Prev => p.send(Cmd::Prev),
@@ -856,8 +858,12 @@ pub(super) fn bind_window(ui: &AppWindow, places: &Rc<Places>, player: &Player) 
         with_ctx(|c| {
             let ui = c.ui();
             let w = ui.window();
-            ui.global::<Theme>().set_awake(sys::is_shown(w) && !w.is_minimized());
-            c.check_sleep();
+            // Windows Snap и сворачивание через панель задач могут обойти Slint.
+            #[cfg(windows)]
+            let awake = sys::is_shown(w) && !sys::is_minimized(w);
+            #[cfg(not(windows))]
+            let awake = sys::is_shown(w) && !w.is_minimized();
+            ui.global::<Theme>().set_awake(awake);
             c.sync_player();
         });
         #[cfg(target_os = "linux")]
@@ -869,8 +875,9 @@ pub(super) fn bind_window(ui: &AppWindow, places: &Rc<Places>, player: &Player) 
         with_ctx(|c| {
             let ui = c.ui();
             let app = ui.global::<App>();
-            c.draw_spectrum(&app, ui.global::<Theme>().get_awake());
-            if app.get_fullscreen() && app.get_fs_mode() == 2 && app.get_playing() {
+            let awake = ui.global::<Theme>().get_awake();
+            c.draw_spectrum(&app, awake);
+            if awake && !app.get_mini() && app.get_fullscreen() && app.get_fs_mode() == 2 && app.get_playing() {
                 c.update_lyric_current(c.player.state().position);
             }
         })

@@ -1,5 +1,6 @@
 // Классические страницы исполнителя, поиска, чарта, очереди и сетки карточек.
 
+import { Chip, EntryPoints } from "library.slint";
 import { Cover, ScrollBar } from "widgets.slint";
 import { App, Dialogs, T } from "state.slint";
 import { CardItem } from "models.slint";
@@ -620,6 +621,7 @@ export component ClassicQueue inherits Rectangle {
             width: root.content-w - 100px;
             text: T.t("Очередь прослушивания");
         }
+        Chip { x: root.left; y: 126px; width: 240px; label: T.t("Сохранить как плейлист"); clicked => { App.library-action("queue",0); } }
         ClassicColumns {
             x: root.left;
             y: 178px;
@@ -702,6 +704,7 @@ export component ClassicGrid inherits Rectangle {
             width: root.content-w - 100px;
             text: root.artists ? T.t("Исполнители") : root.kind == "playlists" ? T.t("Плейлисты") : T.t("Альбомы");
         }
+        if !root.artists: EntryPoints { x: root.left; y: 128px; width: min(root.content-w, 400px); }
         if root.kind == "playlists": CommandButton {
             x: root.left + root.content-w - 80px;
             y: 72px;

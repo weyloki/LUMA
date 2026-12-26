@@ -1,0 +1,104 @@
+import { App } from "state.slint";
+import { Theme } from "theme.slint";
+
+// У света и тонарма своя система координат. Вращается только носитель.
+export component Vinyl inherits Rectangle {
+    property <color> tint: Theme.track.alpha > 0 ? Theme.track : Theme.accent;
+    property <color> frost: tint.mix(#ffffff, 0.38);
+    property <float> energy: App.motion && Theme.awake ? App.disc-pulse : 0;
+    property <float> playhead: App.motion && Theme.awake && App.duration > 0
+        ? clamp(App.position / App.duration, 0, 1) : 0;
+    property <length> d: self.width;
+
+    Image {
+        width: root.d * 1.44;
+        height: self.width;
+        source: @image-url("../icons/vinyl-glow.svg");
+        colorize: root.tint;
+        opacity: 0.46 + root.energy * 0.44;
+    }
+    Rectangle {
+        border-radius: root.d / 2;
+        background: #08090e;
+        border-color: root.frost.with-alpha(0.68);
+        border-width: 1.2px;
+        drop-shadow-blur: 18px;
+        drop-shadow-offset-y: 10px;
+        drop-shadow-color: #00000062;
+    }
+    Rectangle {
+        width: root.d * 0.988;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-color: #ffffff3b;
+        border-width: 0.8px;
+        background: @linear-gradient(131deg, root.tint.with-alpha(0.17) 0%, #0c0d12 35%, #06070b 60%, root.tint.with-alpha(0.12) 100%);
+    }
+    Image {
+        width: root.d * 0.985;
+        height: self.width;
+        source: App.disc-surface;
+        colorize: root.frost;
+    }
+    Rectangle {
+        width: root.d * 0.97;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: 1px;
+        border-color: root.tint.with-alpha(0.28 + root.energy * 0.44);
+    }
+    Rectangle {
+        transform-rotation: App.disc-angle * 1deg;
+        // Небольшие блики на внешней кромке позволяют видеть ход диска.
+        for k in 3: Rectangle {
+            transform-rotation: k * 120deg;
+            Rectangle {
+                x: root.d * 0.486; y: root.d * 0.005;
+                width: root.d * 0.028; height: 1.5px;
+                background: @linear-gradient(90deg, transparent, root.frost, transparent);
+            }
+        }
+        Rectangle {
+            width: root.d * 0.351; height: self.width;
+            border-radius: self.width / 2;
+            border-width: 1px; border-color: root.frost.with-alpha(0.56);
+            background: #0f1118;
+            Rectangle {
+                width: root.d * 0.331; height: self.width;
+                border-radius: self.width / 2; clip: true;
+                background: #706f7b;
+                if App.cover-big.width > 0 || App.cover.width > 0: Image {
+                    width: parent.width; height: parent.height; image-fit: cover;
+                    source: App.cover-big.width > 0 ? App.cover-big : App.cover;
+                }
+                if App.cover-big.width == 0 && App.cover.width == 0: Text {
+                    y: parent.height * 0.22; text: "LUMA"; font-size: root.d * 0.033;
+                    font-weight: 700; color: white;
+                }
+            }
+        }
+    }
+    Rectangle {
+        width: root.d * 0.333; height: self.width;
+        border-radius: self.width / 2;
+        border-width: 1.2px; border-color: root.tint;
+        background: @linear-gradient(140deg, #ffffff22, transparent 48%, #00000026);
+    }
+    Rectangle {
+        width: root.d * 0.038; height: self.width;
+        border-radius: self.width / 2;
+        background: @linear-gradient(140deg, #fafcff, #363d48 48%, #90989e 84%, #15181f);
+        Rectangle {
+            width: root.d * 0.026; height: self.width;
+            border-radius: self.width / 2;
+            background: #0a0b11;
+        }
+    }
+    Rectangle {
+        x: root.d * 0.835; y: root.d * 0.014;
+        width: root.d * 0.15; height: root.d * 0.56;
+        transform-origin: { x: self.width / 2, y: root.d * 0.075 };
+        transform-rotation: 1deg + root.playhead * 21deg;
+        Image { width: parent.width; height: parent.height; source: @image-url("../icons/tonearm.svg"); }
+    }
+}

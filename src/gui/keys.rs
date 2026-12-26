@@ -384,6 +384,8 @@ pub(super) fn on_key(code: KeyCode, pressed: bool, repeat: bool) -> bool {
     if repeat && action(code, MODS.get(), true).is_none() && TAKEN.with(|t| t.borrow().contains(&code)) {
         return true;
     }
+    #[cfg(windows)]
+    if capture_global(code,repeat){return true}
     let mut done = capture(code);
     with_ctx(|c| {
         if c.ui().global::<super::Theme>().get_editing() {
@@ -393,7 +395,16 @@ pub(super) fn on_key(code: KeyCode, pressed: bool, repeat: bool) -> bool {
             }
             return;
         }
-        if done || c.ui().global::<App>().get_text_focused() {
+        let ui=c.ui();
+        let app=ui.global::<App>();
+        if app.get_library_panel()!=0 || app.get_global_open(){
+            if code==KeyCode::Escape && !app.get_copy_busy(){
+                app.set_library_panel(0);app.set_global_open(false);
+                done=true;
+            }
+            return;
+        }
+        if done || app.get_text_focused() {
             return;
         }
         if let Some(a) = action(code, MODS.get(), repeat) {
@@ -508,6 +519,84 @@ impl Ctx {
         }
         true
     }
+}
+
+#[cfg(windows)]
+const GLOBAL: [&str; 7] = ["play", "prev", "next", "like", "volume_up", "volume_down", "mute"];
+
+#[cfg(windows)]
+fn show_global(c:&Ctx,app:&App) {
+    let st=c.st.borrow();
+    let items=GLOBAL.map(|id|SharedString::from(st.cfg.global_keys.get(id).map_or("—",String::as_str)));
+    app.set_global_labels(ModelRc::from(Rc::new(VecModel::from(items.to_vec()))));
+}
+
+#[cfg(windows)]
+pub(super) fn global_init(c:&Ctx,app:&App) {
+    for (i,key) in GLOBAL.iter().enumerate() {
+        if let Some(chord)=c.st.borrow().cfg.global_keys.get(*key) {
+            if !crate::platform::tray::shortcut(i,chord){
+                app.set_global_message(format!("{}  ·  {}",chord,crate::i18n::tr("Сочетание занято")).into());
+            }
+        }
+    }
+    show_global(c,app);
+    app.on_clear_global(|row|with_ctx(|c|{
+        let ui=c.ui();let a=ui.global::<App>();
+        a.set_global_row(-1);
+        for (i,key) in GLOBAL.iter().enumerate(){
+            if row<0||row==i as i32{
+                crate::platform::tray::shortcut(i,"");
+                c.st.borrow_mut().cfg.global_keys.remove(*key);
+            }
+        }
+        c.st.borrow().cfg.save();
+        a.set_global_message(Default::default());
+        show_global(c,&a);
+    }));
+}
+
+#[cfg(windows)]
+fn capture_global(code:KeyCode,repeat:bool)->bool{
+    let mut taken=false;
+    with_ctx(|c|{
+        let ui=c.ui();let a=ui.global::<App>();
+        if !a.get_global_open(){return}
+        let row=a.get_global_row() as usize;
+        let Some(&key)=GLOBAL.get(row) else{return};
+        taken=true;
+        if repeat{return}
+        if code==KeyCode::Escape{a.set_global_row(-1);return}
+        if code==KeyCode::Delete||code==KeyCode::Backspace{a.invoke_clear_global(row as i32);return}
+        let m=MODS.get();
+        let k=key_label(code);
+        if k.len()!=1||!k.as_bytes()[0].is_ascii_alphanumeric()||m.super_key()||!(m.control_key()||m.alt_key()){return}
+        let chord=format!("{}{}{}{}",if m.control_key(){"Ctrl+"}else{""},if m.alt_key(){"Alt+"}else{""},if m.shift_key(){"Shift+"}else{""},k);
+        let mut st=c.st.borrow_mut();
+        let same=st.cfg.global_keys.get(key)==Some(&chord);
+        if !same && (st.cfg.global_keys.values().any(|v|*v==chord)||!crate::platform::tray::shortcut(row,&chord)){
+            a.set_global_message(crate::i18n::tr("Сочетание занято").into());
+            return;
+        }
+        st.cfg.global_keys.insert(key.into(),chord);
+        st.cfg.save();
+        drop(st);
+        a.set_global_row(-1);a.set_global_message(Default::default());
+        show_global(c,&a);
+    });
+    taken
+}
+
+#[cfg(windows)]
+pub(super) fn global_press(i:usize){
+    with_ctx(|c|{
+        let ui=c.ui();let app=ui.global::<App>();
+        if app.get_global_open() && app.get_global_row()>=0{
+            app.set_global_message(crate::i18n::tr("Сочетание занято").into());return
+        }
+        let actions=[Action::TogglePlay,Action::Prev,Action::Next,Action::Like,Action::VolumeUp,Action::VolumeDown,Action::ToggleMute];
+        if let Some(&a)=actions.get(i){c.hotkey(a);}
+    });
 }
 
 #[cfg(test)]

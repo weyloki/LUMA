@@ -4,6 +4,8 @@ slint::include_modules!();
 
 mod glass;
 mod extras;
+mod live;
+mod library;
 mod icons;
 mod album_about;
 mod classic;
@@ -41,6 +43,7 @@ struct Ctx {
     ui: slint::Weak<AppWindow>,
     /// Лёгкий режим работы: без анимаций, кэши меньше.
     lite: Cell<bool>,
+    library:RefCell<library::Library>,
     player: Player,
     platform: PlatformHandles,
     images: Images,
@@ -156,11 +159,10 @@ impl Ctx {
     }
 }
 
-pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
+pub fn run(start_hidden: bool, mut cfg: Config) -> Result<(), slint::PlatformError> {
     // Настроек ещё нет — первый запуск: язык берём из языков системы, как оригинал. Дальше
     // он сохраняется вместе с остальными настройками и уже не меняется сам.
     let first_run = !yamusic_core::config::dir().join("config.json").exists();
-    let mut cfg = Config::load();
     if first_run {
         let preferred = sys::preferred_languages();
         cfg.lang = crate::i18n::system_lang(&preferred, crate::i18n::available()).into();
@@ -235,6 +237,9 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     app.set_log_volume(cfg.log_volume);
     app.set_wave_motion(cfg.wave_motion);
     app.set_visualizer(cfg.visualizer);
+    app.set_vinyl(cfg.vinyl);
+    app.set_no_repeats(cfg.no_repeats);
+    player.send(Cmd::NoRepeats(cfg.no_repeats));
     app.set_crossfade(cfg.crossfade_secs > 0);
     app.set_crossfade_secs(cfg.crossfade_len() as i32);
     app.set_hidden_blocks(pages::landing::hidden_titles(&cfg).into());
@@ -256,6 +261,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     let ctx = Rc::new(Ctx {
         ui: ui.as_weak(),
         lite: Cell::new(lite),
+        library:Default::default(),
         player: player.clone(),
         platform,
         images: Images::new(lite),
@@ -276,6 +282,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     menus::bind(&app);
     modals::bind(&app);
     extras::bind(&app);
+    library::bind(&app);
     glass::bind(&ui,sys::system_light_theme);
     let window = ui.as_weak();
     ui.global::<Theme>().on_browse_theme(move |export| {
@@ -302,6 +309,8 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     pages::landing::load_concert_assets(&app);
 
     let _timers = shell::bind_window(&ui, &places, &player);
+    #[cfg(windows)]
+    keys::global_init(&ctx,&app);
 
     if !start_hidden || !crate::platform::tray_active() {
         reveal(&ui);

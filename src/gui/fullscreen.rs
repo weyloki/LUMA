@@ -53,13 +53,13 @@ impl Ctx {
         let Some(t) = self.player.state().track else { return };
         let Some(net) = self.st.borrow().net.clone() else { return };
         let key = format!("lyrics:{}", t.id);
+        if self.st.borrow().lyrics.for_key.as_deref() == Some(key.as_str()) {
+            return;
+        }
         match net.get(&key) {
             None => app.set_lyrics_loading(true),
             Some(res) => {
                 app.set_lyrics_loading(false);
-                if self.st.borrow().lyrics.for_key.as_deref() == Some(key.as_str()) {
-                    return;
-                }
                 self.st.borrow_mut().lyrics.for_key = Some(key);
                 let (lines, writers, source, synced) = match res.as_deref() {
                     Ok(Data::Lyrics(l)) if !l.synced.is_empty() => (l.synced.clone(), l.writers.clone(), l.source.clone(), true),
@@ -132,7 +132,7 @@ impl Ctx {
         let active = if (start > 0.0 && pos < start) || end.is_some_and(|e| pos > e) {
             None
         } else {
-            st.lyrics.lines.iter().position(|l| pos >= l.from && l.to.is_none_or(|to| to >= pos))
+            yamusic_core::api::active_line(&st.lyrics.lines,pos)
         };
         if let Some(i) = active {
             st.lyrics.target = i as i32;

@@ -1,5 +1,6 @@
 // Окно «Горячие клавиши».
 
+import { Chip } from "library.slint";
 import { Theme } from "theme.slint";
 import { App, T } from "state.slint";
 import { Icons, Icon, Pic, PillButton, Label } from "widgets.slint";
@@ -129,6 +130,7 @@ export component ShortcutsModal inherits Rectangle {
         }
     }
 
+    if !App.linux: Chip { x: Theme.spacer-size-l; y: Theme.spacer-size-xl + 34px; width: 155px; label: T.t("Глобальные"); clicked => { App.shortcut-row = -1; App.global-row = -1; App.global-open = true; } }
     list := VerticalLayout {
         x: Theme.spacer-size-l;
         y: Theme.spacer-size-xl + 32px + Theme.spacer-size-xxxl;

@@ -1,5 +1,6 @@
 // «Моя волна»: колесо вайбов, кнопка запуска и фоновое пятно в цветах трека.
 
+import { Avoid } from "library.slint";
 import { Ribbon } from "ribbon.slint";
 import { Theme } from "theme.slint";
 import { Icons, Icon, HoverIcon, BarButton, Cover, ScrollBar, FadeOnKey, LikePop, Label } from "widgets.slint";
@@ -437,7 +438,7 @@ component WaveTune inherits Rectangle {
     property <length> pad: 20px;
     property <length> cell: (self.width - 2 * self.pad - 8px) / 2;
     width: 410px;
-    height: min(68px + self.groups-h, self.limit);
+    height: min(108px + self.groups-h, self.limit);
     clip: true;
     property <length> groups-h: self.rows-before(App.wave-settings.length);
     pure function rows-before(n: int) -> length {
@@ -464,10 +465,11 @@ component WaveTune inherits Rectangle {
         font-weight: 700;
         color: Theme.controls-color-primary-text-enabled-variant;
     }
+    Avoid { x: root.pad; y: 56px; width: root.width - 2*root.pad; }
     flick := Flickable {
         mouse-drag-pan-enabled: false;
-        y: 64px;
-        height: root.height - 64px;
+        y: 104px;
+        height: root.height - 104px;
         content-height: root.groups-h + 4px;
         for group[g] in App.wave-settings: Rectangle {
             x: root.pad;

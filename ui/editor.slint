@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { App } from "state.slint";
+import { App, T } from "state.slint";
 import { ScrollBar } from "widgets.slint";
 
 component Caption inherits Text {
@@ -65,10 +65,11 @@ component Adjust inherits Rectangle {
     in property <string> label;
     in property <int> idx;
     in property <bool> channel;
+    in property <bool> live;
     in property <int> lo;
     in property <int> hi: 100;
     in property <string> unit: "%";
-    property <int> val: channel ? Theme.channels[idx] : Theme.levels[idx];
+    property <int> val: live ? Theme.live[idx] : channel ? Theme.channels[idx] : Theme.levels[idx];
     height: 30px;
     Text { x: 0; text: root.label; color: Theme.popup-ink; font-size: 13px; }
     rail := Rectangle {
@@ -87,7 +88,7 @@ component Adjust inherits Rectangle {
             function update() {
                 let v = round(root.lo + (root.hi - root.lo) * clamp(self.mouse-x / self.width, 0, 1));
                 if v != root.val {
-                    Theme.action(root.channel ? "channel" : "level", "" + v, root.idx);
+                    Theme.action(root.live ? "live" : root.channel ? "channel" : "level", "" + v, root.idx);
                 }
             }
             pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { self.update(); } }
@@ -295,7 +296,7 @@ component ThemesPage inherits VerticalLayout {
         Chip { label: "Удалить"; clicked => { Theme.action("delete", name, 0); } }
     }
     Caption { text: "Обмен темами"; }
-    Hint { text: "Цвета и эффекты сохраняются в JSON. Фон остаётся на вашем компьютере."; }
+    Hint { text: "В JSON войдут цвета, эффекты и выбранный фон (до 32 МиБ)."; }
     HorizontalLayout {
         spacing: 6px;
         Chip { label: "Импорт…"; clicked => { Theme.browse-theme(false); } }
@@ -304,7 +305,7 @@ component ThemesPage inherits VerticalLayout {
     }
     if manual-path: VerticalLayout {
         spacing: 6px;
-        Hint { text: "Для экспорта укажите новый файл. Картинку или GIF нужно передать отдельно."; }
+        Hint { text: "Укажите новый файл .json. Картинка или GIF сохранится внутри."; }
         file := Field { hint: "Полный путь к файлу .json"; }
         HorizontalLayout {
             spacing: 5px;
@@ -318,15 +319,34 @@ component BackgroundPage inherits VerticalLayout {
     property <bool> manual;
     property <bool> has-file: Theme.wallpaper != "";
     spacing: 10px;
-    Caption { text: "Фон окна"; }
+    Caption { text: T.t("Фон окна"); }
+    HorizontalLayout {
+        spacing: 6px;
+        for kind[i] in [T.t("Файл"),T.t("Волны"),T.t("Частицы"),T.t("Градиент")]: Chip {
+            label: kind; selected: Theme.live[0] == i; clicked => { Theme.action("live","" + i,0); }
+        }
+    }
+    if Theme.live-on: VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 6px;
+            for source[i] in [T.t("Палитра темы"),T.t("Цвета обложки")]: Chip {
+                label: source; selected: Theme.live[1] == i; clicked => { Theme.action("live","" + i,1); }
+            }
+        }
+        Adjust { label: T.t("Интенсивность"); idx: 2; live: true; }
+        Adjust { label: T.t("Скорость"); idx: 3; live: true; }
+        Adjust { label: T.t("Затемнение"); idx: 4; live: true; hi: 90; }
+    }
     Rectangle {
         height: 124px; border-radius: 14px; clip: true;
         background: @linear-gradient(128deg, Theme.accent.with-alpha(0.25), Theme.canvas 55%, Theme.ribbon.with-alpha(0.15));
-        if Theme.photo.width > 0: Image {
+        if Theme.live-on: Image { source: Theme.live-frame; width: parent.width; height: parent.height; }
+        if !Theme.live-on && Theme.photo.width > 0: Image {
             source: Theme.photo; width: parent.width; height: parent.height; image-fit: cover;
         }
-        if Theme.photo.width > 0: Rectangle { background: #000.with-alpha(Theme.levels[14] / 100); }
-        if Theme.photo.width == 0: Text {
+        if !Theme.live-on && Theme.photo.width > 0: Rectangle { background: #000.with-alpha(Theme.levels[14] / 100); }
+        if !Theme.live-on && Theme.photo.width == 0: Text {
             text: Theme.photo-loading ? "Загрузка…" : Theme.photo-error ? "Не удалось открыть файл" : "Выбрать картинку или GIF";
             color: Theme.popup-ink; font-size: 15px; font-weight: 600;
         }
@@ -338,7 +358,7 @@ component BackgroundPage inherits VerticalLayout {
         if root.has-file: Chip { label: "Убрать фон"; clicked => { Theme.action("photo", "", 0); } }
     }
     Hint { text: "GIF, PNG, JPEG или WebP. Оставьте файл в выбранной папке, чтобы плеер мог его открыть."; }
-    if has-file && !Theme.photo-error: VerticalLayout {
+    if !Theme.live-on && has-file && !Theme.photo-error: VerticalLayout {
         spacing: 6px;
         if Theme.frame-ms > 0 && !Theme.photo-loading && !App.motion: Hint {
             text: App.smooth ? "GIF на паузе. Включите анимации во вкладке «Эффекты»." : "GIF на паузе. Выберите плавный режим в настройках.";

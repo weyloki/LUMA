@@ -1,5 +1,7 @@
 // Классические «Настройки» (SettingsPage) и «Профиль» (AccountPage): элементы управления Windows 10.
 
+import { Theme } from "theme.slint";
+import { Chip } from "library.slint";
 import { Cover, Icon, ScrollBar, SleepPicker } from "widgets.slint";
 import { App, T } from "state.slint";
 import { DonateCard } from "account.slint";
@@ -287,6 +289,10 @@ export component ClassicSettings inherits Rectangle {
                     Rectangle { height: 50px; }
                     SwitchItem { title: T.t("Запускать при входе в систему"); on: App.autostart; clicked => { App.setting("autostart"); } }
                     SwitchItem { title: T.t("Высокое качество звука"); on: App.quality >= 2; clicked => { App.set-quality(App.quality >= 2 ? 1 : 2); } }
+                    Chip { label: T.t("Оформление"); clicked => { Theme.action("open","",0); } }
+                    Heading { text: T.t("Режим работы"); }
+                    RadioOption { text: T.t("Плавный · анимации фона и винила"); selected: App.smooth; clicked => { App.setting("mode:smooth"); } }
+                    RadioOption { text: T.t("Лёгкий · статичный фон, меньше нагрузка"); selected: !App.smooth; clicked => { App.setting("mode:lite"); } }
                     SleepPicker {}
                     Rectangle { height: 20px; }
                     SwitchItem {

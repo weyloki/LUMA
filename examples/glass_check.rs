@@ -4,6 +4,8 @@ slint::include_modules!();
 mod glass;
 #[path = "../src/gui/icons.rs"]
 mod icons;
+#[path = "../src/gui/live.rs"]
+mod live;
 #[path = "../src/sprites.rs"]
 mod sprites;
 use slint::{ComponentHandle, Timer, TimerMode};
@@ -18,7 +20,7 @@ fn click(ui: &AppWindow, x: f32, y: f32) {
 }
 
 fn main() -> Result<(), slint::PlatformError> {
-    let dir = std::path::PathBuf::from("target/glass-qa");
+    let dir = std::path::PathBuf::from("target/glass-qa-130");
     std::fs::create_dir_all(&dir).unwrap();
     config::init(dir.clone(), "yamusic-rs".into(), config::Secrets::noop());
     slint::BackendSelector::new()
@@ -34,6 +36,10 @@ fn main() -> Result<(), slint::PlatformError> {
     let app = ui.global::<App>();
     ui.global::<T>().set_lang("ru".into());
     app.set_app_name("LUMA · UI check".into());
+    app.on_format_time(|s| {
+        let seconds = s as u64;
+        format!("{}:{:02}", seconds / 60, seconds % 60).into()
+    });
     app.set_smooth(false);
     app.set_page(Page::Trends);
     app.set_landing_title("Для вас и Тренды".into());
@@ -42,6 +48,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let weak = ui.as_weak();
     let timer = Timer::default();
     let i = std::cell::Cell::new(0usize);
+    let mut motion = live::Motion::default();
     let mut paused_frame = slint::Image::default();
     timer.start(TimerMode::Repeated, std::time::Duration::from_millis(670), move || {
         let u = weak.unwrap();
@@ -129,6 +136,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 a.set_sleep_left("29:45".into());
                 a.set_visualizer(true);
                 a.set_has_track(true);
+                assert!(!a.get_spectrum_visible());
                 a.set_title("LUMA".into());
                 a.set_duration(185.);
                 a.set_position(75.);
@@ -138,10 +146,12 @@ fn main() -> Result<(), slint::PlatformError> {
                     (0..20).map(|i| 0.1 + ((i * 13 + 7) % 17) as f32 / 20.).collect::<Vec<_>>(),
                 ))));
                 a.set_page(Page::Settings);
+                assert!(a.get_spectrum_visible());
             }
             10 => {
                 save("settings");
                 a.set_classic(true);
+                assert!(!a.get_spectrum_visible());
             }
             11 => {
                 save("settings-classic");
@@ -166,6 +176,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 save("login");
                 a.set_logged_out(false);
                 a.set_fullscreen(true);
+                assert!(a.get_spectrum_visible());
             }
             16 => {
                 save("fullscreen");
@@ -178,6 +189,102 @@ fn main() -> Result<(), slint::PlatformError> {
                 rt.invoke_action("reset".into(), "".into(), 0);
                 rt.invoke_action("cancel".into(), "".into(), 0);
                 assert_eq!(rt.get_wallpaper().as_str(), "docs/logo.png");
+                t.invoke_action("open".into(), "".into(), 0);
+                t.invoke_action("live".into(), "1".into(), 0);
+                assert!(t.get_live_on());
+                t.set_editing(false);
+                a.set_smooth(true);
+                a.set_playing(true);
+                a.set_vinyl(true);
+                assert!(!a.get_spectrum_visible());
+                assert!(t.get_live_animated());
+                t.invoke_action("live".into(), "0".into(), 3);
+                assert!(!t.get_live_animated());
+                t.invoke_action("live".into(), "45".into(), 3);
+                t.set_track(slint::Color::from_rgb_u8(30, 170, 151));
+                motion.tick(&a, &t, true, &[0.6; 20]);
+            }
+            17 => {
+                motion.tick(&a, &t, true, &[0.3; 20]);
+                assert!(a.get_disc_surface().size().width > 0);
+                assert!(a.get_disc_pulse() > 0.);
+                save("vinyl-wave");
+                t.set_track(slint::Color::from_rgb_u8(201, 117, 251));
+                assert!(a.get_disc_angle() > 0.);
+                a.set_classic(true);
+                t.invoke_action("live".into(), "2".into(), 0);
+                motion.tick(&a, &t, true, &[0.3; 20]);
+            }
+            18 => {
+                save("vinyl-classic");
+                let previous = a.get_disc_angle();
+                motion.tick(&a, &t, false, &[0.; 20]);
+                assert_eq!(a.get_disc_angle(), previous);
+                a.set_smooth(false);
+                motion.tick(&a, &t, true, &[0.; 20]);
+                assert_eq!(a.get_disc_angle(), previous);
+                assert_eq!(a.get_disc_pulse(), 0.);
+                a.set_fullscreen(false);
+                a.set_page(Page::Collection);
+                a.set_library_panel(1);
+                a.set_stat_dates("21.12.2026 — 27.12.2026".into());
+                a.set_stat_since("21.12.2026".into());
+                a.set_stat_time("1:14:25".into());
+                a.set_stat_count(17);
+                a.set_activity(std::rc::Rc::new(slint::VecModel::from(vec![0.4f32, 0.6, 0.28, 1., 0.78, 0., 0.])).into());
+            }
+            19 => {
+                save("stats");
+                a.set_classic(false);
+                a.set_library_panel(2);
+                t.set_base_dark(false);
+                t.invoke_action("live".into(), "3".into(), 0);
+                motion.tick(&a, &t, true, &[0.; 20]);
+            }
+            20 => {
+                save("mix");
+                a.set_library_panel(3);
+                a.set_copy_title("LUMA".into());
+                a.set_copy_has_history(true);
+                a.set_copy_count(12);
+            }
+            21 => {
+                save("copy");
+                a.set_library_panel(0);
+                let labels = ["P", "B", "N", "K", "U", "D", "M"]
+                    .map(|key| slint::SharedString::from(format!("Ctrl+Alt+{key}")));
+                a.set_global_labels(std::rc::Rc::new(slint::VecModel::from(labels.to_vec())).into());
+                a.set_global_open(true);
+            }
+            22 => {
+                save("global");
+                a.set_global_open(false);
+                t.invoke_action("cancel".into(), "".into(), 0);
+                assert!(!t.get_live_on());
+                assert_eq!(t.get_wallpaper().as_str(), "docs/logo.png");
+                a.set_fullscreen(true);
+                a.set_vinyl(true);
+                a.set_smooth(false);
+                a.set_fs_mode(1);
+                u.window().set_size(slint::LogicalSize::new(960., 640.));
+            }
+            23 => {
+                save("vinyl-queue");
+                a.set_fs_mode(2);
+                a.set_lyrics_scrolled(true);
+                a.set_lyrics(std::rc::Rc::new(slint::VecModel::from(vec![LyricLine {
+                    text: "Текст песни".into(), time: 0.,
+                }])).into());
+            }
+            24 => {
+                save("vinyl-lyrics");
+                a.set_fs_mode(0);
+                t.set_base_dark(true);
+                t.set_track(slint::Color::from_rgb_u8(90, 191, 149));
+                u.window().set_size(slint::LogicalSize::new(1300., 896.));
+            }
+            25 => {
+                save("vinyl-large");
                 slint::quit_event_loop().unwrap();
             }
             _ => {}

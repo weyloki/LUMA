@@ -1,5 +1,7 @@
 #[path = "glass/wallpaper.rs"]
 mod wallpaper;
+#[path = "glass/exchange.rs"]
+mod exchange;
 
 use super::{App, AppWindow, Theme};
 use serde::{Deserialize, Serialize};
@@ -7,7 +9,6 @@ use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
 use std::{
     collections::BTreeMap,
     fs,
-    io::{Read, Write},
     path::PathBuf,
     rc::Rc,
 };
@@ -38,7 +39,10 @@ struct Style {
     levels: [i32; 16],
     #[serde(default)]
     photo: String,
+    #[serde(default="live_defaults")]
+    live:[i32;5],
 }
+fn live_defaults()->[i32;5]{[0,0,60,45,18]}
 impl Default for Style {
     fn default() -> Self {
         Self {
@@ -47,6 +51,7 @@ impl Default for Style {
             colors: [None; 11],
             levels: [54, 43, 19, 25, 28, 2, 100, 100, 1, 1, 100, 0, 0, 6, 12, 1],
             photo: String::new(),
+            live:live_defaults(),
         }
     }
 }
@@ -63,6 +68,7 @@ impl Style {
         self.version == 1
             && (0..=2).contains(&self.mode)
             && self.photo.len() < 4096
+            && self.live.iter().zip([3,1,100,100,90]).all(|(&v,max)|(0..=max).contains(&v))
             && self.levels.iter().zip(LIMITS).all(|(&v, (a, b))| (a..=b).contains(&v))
     }
     fn preset(n: i32) -> Self {
@@ -175,6 +181,7 @@ fn render(t: &Theme, l: &Library, slot: usize) -> [i32; 7] {
     t.set_saved(model(l.saved.keys().map(|n| SharedString::from(n.as_str()))));
     t.set_recent(model(l.recent.iter().copied().map(Color::from_argb_encoded)));
     t.set_wallpaper(s.photo.clone().into());
+    t.set_live(model(s.live));
     t.set_slot(slot as i32);
     let sample = [
         t.get_accent(),
@@ -213,23 +220,6 @@ fn wheel() -> slint::Image {
         }
     }
     slint::Image::from_rgba8(buffer)
-}
-fn read_style(file: &str) -> Option<Style> {
-    let mut data = Vec::new();
-    fs::File::open(file).ok()?.take(65537).read_to_end(&mut data).ok()?;
-    if data.len() > 65536 {
-        return None;
-    }
-    let mut s: Style = serde_json::from_slice(&data).ok()?;
-    // Imported themes never trigger file or network access.
-    s.photo.clear();
-    s.valid().then_some(s)
-}
-fn export_style(file: &str, s: &Style) -> std::io::Result<()> {
-    let mut copy = s.clone();
-    copy.photo.clear();
-    let mut out = fs::OpenOptions::new().write(true).create_new(true).open(file)?;
-    out.write_all(&serde_json::to_vec_pretty(&copy)?)
 }
 pub(super) fn bind(ui: &AppWindow, system_light: fn() -> bool) {
     let t = ui.global::<Theme>();
@@ -321,6 +311,7 @@ pub(super) fn bind(ui: &AppWindow, system_light: fn() -> bool) {
             }
             "preset" => {
                 let mut preset = Style::preset(n);
+                preset.live=l.current.live;
                 preset.photo = std::mem::take(&mut l.current.photo);
                 preset.levels[13..=14].copy_from_slice(&l.current.levels[13..=14]);
                 l.current = preset;
@@ -366,7 +357,8 @@ pub(super) fn bind(ui: &AppWindow, system_light: fn() -> bool) {
                 let (a, b) = LIMITS[idx];
                 l.current.levels[idx] = v.parse::<i32>().unwrap_or(a).clamp(a, b);
             }
-            "photo" if v.len() < 4096 => l.current.photo = v.trim_matches('"').into(),
+            "live" if idx<5=>l.current.live[idx]=v.parse::<i32>().unwrap_or(0).clamp(0,[3,1,100,100,90][idx]),
+            "photo" if v.len() < 4096 => { l.current.photo = v.trim_matches('"').into();l.current.live[0]=0; }
             "save" if !v.is_empty() && v.len() <= 128 && (l.saved.len() < 100 || l.saved.contains_key(v)) => {
                 l.saved.insert(v.into(), l.current.clone());
                 msg = "Тема добавлена. Нажмите «Применить»"
@@ -381,20 +373,16 @@ pub(super) fn bind(ui: &AppWindow, system_light: fn() -> bool) {
                 l.saved.remove(v);
             }
             "export" if v.to_ascii_lowercase().ends_with(".json") => {
-                msg = if export_style(v, &l.current).is_ok() {
-                    "Тема экспортирована"
-                } else {
-                    "Укажите новый доступный файл .json"
-                }
+                msg = exchange::export(v, &l.current).unwrap_or_else(|err| err);
             }
             "export" => msg = "Укажите путь с расширением .json",
             "import" => {
-                if let Some(mut s) = read_style(v) {
-                    s.photo.clone_from(&l.current.photo);
-                    l.current = s;
-                    msg = "Тема загружена. Нажмите «Применить»"
-                } else {
-                    msg = "Некорректный файл или версия темы"
+                match exchange::import(v, &l.current.photo, &yamusic_core::config::dir().join("wallpapers")) {
+                    Ok(s) => {
+                        l.current = s;
+                        msg = "Тема загружена. Нажмите «Применить»"
+                    }
+                    Err(err) => msg = err,
                 }
             }
             _ => return,
@@ -436,24 +424,6 @@ pub(super) fn bind(ui: &AppWindow, system_light: fn() -> bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn exchange_round_trips_colors_without_exporting_private_paths() {
-        let file = std::env::temp_dir().join(format!("luma-theme-test-{}.json", std::process::id()));
-        let path = file.to_str().unwrap();
-        let mut style = Style::preset(3);
-        style.photo = "private-wallpaper.gif".into();
-        export_style(path, &style).unwrap();
-        assert!(export_style(path, &Style::default()).is_err());
-        assert!(!fs::read_to_string(path).unwrap().contains(&style.photo));
-        let imported = read_style(path).unwrap();
-        assert_eq!(imported.colors, style.colors);
-        assert_eq!(imported.levels, style.levels);
-        fs::write(path, serde_json::to_vec(&style).unwrap()).unwrap();
-        assert!(read_style(path).unwrap().photo.is_empty());
-        fs::write(path, vec![b' '; 65537]).unwrap();
-        assert!(read_style(path).is_none());
-        fs::remove_file(path).unwrap();
-    }
 
     #[test]
     fn palette() {

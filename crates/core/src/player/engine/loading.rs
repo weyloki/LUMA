@@ -33,6 +33,7 @@ fn open_track(api: &Api, t: &Track, link: StreamUrl) -> Res<Audio> {
 
 impl Engine {
     pub(super) fn start_current(&mut self) {
+        self.begin_run();
         self.gen += 1;
         self.loaded = false;
         self.ynison.seek_due = None;
@@ -75,6 +76,7 @@ impl Engine {
     }
 
     pub(super) fn prefetch_next(&mut self) {
+        self.filter_wave();
         let near_end = {
             let s = self.shared.lock().unwrap();
             s.duration > 0.0 && s.duration - s.position <= 45.0

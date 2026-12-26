@@ -1,7 +1,8 @@
 // Общие элементы: иконки из sprite.svg, кнопки, обложки, поле ввода, заглушки загрузки.
 
 import { Theme } from "theme.slint";
-import { App } from "state.slint";
+import { Chip } from "library.slint";
+import { App, T } from "state.slint";
 
 // Картинки задаёт Rust при запуске из спрайта официального приложения.
 export global Icons {
@@ -422,12 +423,12 @@ export component SleepPicker inherits VerticalLayout {
     HorizontalLayout {
         height: 24px;
         Text {
-            text: App.sleep-left == "" ? "Таймер сна" : "Пауза через " + App.sleep-left;
+            text: App.sleep-left == "" ? T.t("Таймер сна") : T.t("Пауза через ") + App.sleep-left;
             color: Theme.ink; font-size: 16px; font-weight: 700;
             vertical-alignment: center;
         }
         if App.sleep-left != "": Text {
-            text: "Отменить";
+            text: T.t("Отменить");
             color: cancel.has-hover ? Theme.ink : Theme.focus;
             font-size: 13px; font-weight: 600;
             horizontal-alignment: right; vertical-alignment: center;
@@ -444,7 +445,7 @@ export component SleepPicker inherits VerticalLayout {
             background: chosen ? Theme.controls-color-primary-default-enabled
                 : hit.has-hover ? Theme.controls-color-secondary-default-hovered : Theme.controls-color-secondary-default-enabled;
             Text {
-                text: minutes + " мин";
+                text: minutes + T.t(" мин");
                 font-weight: 600; font-size: 12px;
                 color: parent.chosen ? Theme.controls-color-primary-on-default-enabled : Theme.ink;
                 vertical-alignment: center; horizontal-alignment: center;
@@ -454,6 +455,12 @@ export component SleepPicker inherits VerticalLayout {
                 clicked => { App.sleep-timer(minutes); }
             }
         }
+    }
+    Chip { label: T.t("До конца текущего трека"); disabled: !App.has-track || App.loading; selected: App.sleep-minutes == -1; clicked => { App.sleep-timer(-1); } }
+    HorizontalLayout {
+        spacing: 5px;
+        Text { text: T.t("Затухание"); color: Theme.ink; vertical-alignment: center; font-size: 13px; }
+        for f in [0,5,15,30]: Chip { label: f + T.t(" с"); selected: App.sleep-fade == f; clicked => { App.sleep-fade = f; App.fade-timer(f); } }
     }
 }
 
@@ -470,7 +477,7 @@ export component Spectrum inherits Rectangle {
         y: root.height * 0.85 - self.height;
         border-radius: self.width / 2;
         background: @linear-gradient(180deg, #ffffff, Theme.progress);
-        animate height { duration: 50ms; }
+        // Спад сглажен в draw_spectrum. Между замерами дополнительных кадров не нужно.
     }
 }
 

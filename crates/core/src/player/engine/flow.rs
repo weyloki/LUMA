@@ -12,6 +12,8 @@ impl Engine {
         self.end_current(Some("skip"), true, "other_track");
         self.clear_queue();
         self.q.list = None;
+        self.q.list_history=0;
+        self.wave.filtered_batches=0;
         self.set_source(src);
         self.feedback("radioStarted", None, None);
         if fetch {
@@ -24,6 +26,7 @@ impl Engine {
     }
 
     pub(super) fn fetch_batch_with(&mut self, replace: bool) {
+        if self.filtering() && self.wave.filtered_batches>=3 {return;}
         if self.wave.fetching || self.q.list.is_some() {
             return;
         }
@@ -62,7 +65,17 @@ impl Engine {
         if replace {
             self.prefetch = None;
         }
-        self.q.merge_batch_tracks(&b.tracks, replace);
+        self.capture_time();
+        if self.filtering(){
+            let mut seen=std::collections::HashSet::new();
+            let tracks:Vec<_>=b.tracks.into_iter().filter(|t|!self.today.contains(&t.id)&&seen.insert(t.id.clone())).collect();
+            self.q.merge_batch_tracks(&tracks,replace);
+            self.filter_wave();
+            if self.q.queue.is_empty() {
+                self.wave.filtered_batches+=1;
+                if self.wave.filtered_batches<3 {self.fetch_batch_with(replace);return}
+            } else {self.wave.filtered_batches=0;}
+        }else{self.q.merge_batch_tracks(&b.tracks,replace);}
         if replace {
             self.advance(End::Restart);
         } else if self.q.current.is_none() {
@@ -90,6 +103,7 @@ impl Engine {
         self.end_current(Some(kind), true, reason);
         self.q.push_current_to_history();
         self.stop_audio();
+        self.filter_wave();
         self.play_from_queue();
         if matches!(end, End::Skip | End::Dislike) {
             self.refresh_wave();
@@ -183,6 +197,7 @@ impl Engine {
     }
 
     pub(super) fn play_from_queue(&mut self) {
+        self.modes.reset_track();
         let (next, wave_after) = self.q.pop_next();
         if let Some(src) = wave_after {
             self.wave.flush_feedback(self.api.clone(), &self.bg);

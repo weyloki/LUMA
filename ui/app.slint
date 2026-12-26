@@ -1,7 +1,9 @@
 // Главное окно: своя рамка, навбар, страницы, нижний плеер и всплывающие слои поверх.
 
+import { GlobalHotkeys } from "global_hotkeys.slint";
+import { LibraryPanel, WaveEmpty } from "library.slint";
 import { ThemeEditor } from "editor.slint";
-import { Theme } from "theme.slint";
+import { Theme, ThemeBackdrop } from "theme.slint";
 import { Icons, Icon, Cover, Fade, TipLayer, Label } from "widgets.slint";
 import { Navbar } from "navbar.slint";
 import { PlayerBar, MiniPlayer } from "playerbar.slint";
@@ -118,12 +120,21 @@ export component AppWindow inherits Window {
     property <length> gap: Theme.spacer-size-m;
     property <length> pad-r: 12px;
     property <length> bar-h: new-vibe ? 0px : 80px;
+    // Пока плеер появляется, страница видна за ним. После перехода сохраняем
+    // её состояние и прокрутку, но больше не рисуем под непрозрачным плеером.
+    property <float> player-opacity: App.fullscreen ? 1 : 0;
+    animate player-opacity {
+        duration: App.fullscreen && App.motion ? Theme.duration-transition * 1.22 : 0ms;
+        easing: ease-out;
+    }
+    property <bool> show-page: !App.mini && !App.logged-out && player-opacity < 1;
     property <length> bar-y: root.height - pad-r - bar-h;
     property <length> sound-bottom: App.classic ? root.height - Classic.player-h - 8px
         : bar-h > 0 ? bar-y - gap - 16px : root.height - 16px;
     // Классический интерфейс: меню 252 (свёрнутое 48), под заголовком 32 строка поиска 48.
     property <length> classic-pane: App.nav-collapsed ? Classic.pane-compact : Classic.pane-wide;
     // Страницы с шапкой начинаются от верха окна, строка поиска лежит поверх них.
+    property <length> classic-controls: App.sleep-left != "" ? 28px : 0px;
     property <bool> classic-header: App.page == Page.list || App.page == Page.artist || App.page == Page.chart;
     property <bool> classic-over: App.classic && (App.fullscreen
         || (classic-header && !Classic.page-open && !(App.page == Page.list && classic-plain)));
@@ -135,18 +146,19 @@ export component AppWindow inherits Window {
     Timer {
         interval: max(1, Theme.frame-ms) * 1ms;
         running: Theme.frame-ms > 0 && (Theme.photo-loading
-            || (Theme.awake && App.motion && !App.classic && !App.mini && !App.fullscreen));
+            || (Theme.awake && App.motion && !Theme.live-on && !App.classic && !App.mini && !App.logged-out
+                && (!App.fullscreen || App.fs-mode != 1)));
         triggered => { Theme.next-frame(); }
     }
 
-    if !App.classic && !App.mini: Rectangle {
-        background: @linear-gradient(128deg, Theme.accent.with-alpha(0.16), transparent 52%, Theme.ribbon.with-alpha(0.12));
-        if Theme.photo.width > 0: Image { width: parent.width; height: parent.height; source: Theme.photo; image-fit: cover; }
-        if Theme.photo.width > 0: Rectangle {background: #000.with-alpha(Theme.levels[14] / 100);}
+    if !App.classic && !App.mini: ThemeBackdrop {
+        visible: root.show-page;
+        show-live: !App.fullscreen;
         if new-vibe: Rectangle {background: App.vibe-stops[0].with-alpha(0.12);}
     }
 
     if App.classic: ClassicShell {
+        visible: root.show-page;
         x: 0;
         y: 0;
         width: parent.width;
@@ -154,6 +166,7 @@ export component AppWindow inherits Window {
     }
 
     if !App.classic: Navbar {
+        visible: root.show-page;
         x: pad;
         y: top - 16px;
         width: navbar-w;
@@ -161,10 +174,11 @@ export component AppWindow inherits Window {
     }
 
     content := Rectangle {
+        visible: root.show-page;
         x: App.classic ? classic-pane : pad + navbar-w + gap;
         y: App.classic ? classic-top : new-vibe ? 20px : top;
         width: parent.width - self.x - (App.classic ? 0 : pad-r);
-        height: App.classic ? parent.height - self.y - Classic.player-h
+        height: App.classic ? parent.height - self.y - Classic.player-h - classic-controls
             : new-vibe ? parent.height - 20px : parent.height - top - pad-r - (bar-h > 0 ? bar-h + gap : 0px);
         border-radius: new-vibe || App.classic ? 0 : Theme.radius-size-xl;
         border-width: new-vibe || App.classic ? 0 : 1px;
@@ -225,25 +239,25 @@ export component AppWindow inherits Window {
         x: classic-pane;
         y: Classic.top;
         width: parent.width - self.x;
-        height: parent.height - self.y - Classic.player-h;
+        height: parent.height - self.y - Classic.player-h - root.classic-controls;
     }
     if App.classic && App.shortcuts-open: ClassicHotkeys {
         x: classic-pane;
         y: Classic.top;
         width: parent.width - self.x;
-        height: parent.height - self.y - Classic.player-h;
+        height: parent.height - self.y - Classic.player-h - root.classic-controls;
     }
     if App.classic && Classic.queue-open: ClassicQueue {
         x: classic-pane;
         y: Classic.top;
         width: parent.width - self.x;
-        height: parent.height - self.y - Classic.player-h;
+        height: parent.height - self.y - Classic.player-h - root.classic-controls;
     }
     if App.classic && App.suggest-open: ClassicSuggest {
         x: classic-pane;
         y: 0;
         width: parent.width - self.x;
-        height: parent.height - self.y - Classic.player-h;
+        height: parent.height - self.y - Classic.player-h - root.classic-controls;
     }
     if App.classic && Classic.page-open && classic-header: Rectangle {
         x: classic-pane;
@@ -253,6 +267,7 @@ export component AppWindow inherits Window {
         background: Classic.page-bg;
     }
     if App.classic: ClassicSearchBar {
+        visible: root.show-page;
         x: classic-pane;
         y: Classic.hdr;
         width: parent.width - self.x;
@@ -319,7 +334,15 @@ export component AppWindow inherits Window {
         clicked => { App.eq-open = false; }
     }
 
+    if App.classic && classic-controls > 0px: Rectangle {
+        x: classic-pane;
+        y: parent.height - Classic.player-h - self.height;
+        width: parent.width - self.x;
+        height: classic-controls;
+        background: Classic.player-bg;
+    }
     if App.classic: ClassicPlayer {
+        visible: root.show-page;
         x: 0;
         y: parent.height - Classic.player-h;
         width: parent.width;
@@ -327,18 +350,19 @@ export component AppWindow inherits Window {
     }
 
     if bar-h > 0 && !App.classic: PlayerBar {
+        visible: root.show-page;
         x: content.x;
         y: bar-y;
         width: content.width;
         height: bar-h;
     }
 
-    if App.fullscreen: Fade {
+    if App.fullscreen: Rectangle {
         x: 0;
-        y: 0;
+        y: (1 - root.player-opacity) * 48px;
         width: parent.width;
         height: parent.height;
-        rise: 48px;
+        opacity: root.player-opacity;
         if App.classic: ClassicBigPlayer { }
         if !App.classic: FullscreenPlayer { }
     }
@@ -470,6 +494,9 @@ export component AppWindow inherits Window {
         AccountMenu { }
     }
 
+    if App.wave-empty && App.library-panel == 0: WaveEmpty { width: min(parent.width - 24px,430px); y: parent.height - self.height - 98px; }
+    if App.library-panel > 0: LibraryPanel {}
+    if App.global-open: GlobalHotkeys {}
     if App.logged-out: LoginScreen {
         x: 0;
         y: 0;

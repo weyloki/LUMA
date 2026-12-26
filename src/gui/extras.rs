@@ -3,28 +3,35 @@ use super::{with_ctx, App, Cmd, Ctx};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::path::Path;
 use std::rc::Rc;
+#[cfg(test)]
 use std::time::{Duration, Instant};
 use yamusic_core::audio::output::{SPECTRUM_LEN, TAP};
 
 const BARS: usize = 20;
 #[derive(Default)]
 pub(super) struct Spectrum {
+    motion: super::live::Motion,
     writes: u32,
     levels: [f32; BARS],
     model: Option<Rc<VecModel<f32>>>,
 }
 
 pub(super) fn bind(app: &App) {
-    app.on_sleep_timer(|minutes| with_ctx(|c| c.set_sleep(minutes)));
+    app.on_fade_timer(|seconds|with_ctx(|c|c.player.send(Cmd::Fade(seconds))));
+    app.on_sleep_timer(|minutes|with_ctx(|c|{
+        let fade=c.ui().global::<App>().get_sleep_fade();
+        c.player.send(Cmd::Sleep(minutes,fade));
+    }));
 }
 
 // Алгоритм Гёрцеля с окном Ханна. Вычисляется вне аудиопотока, 20 частот на логарифмической шкале.
 fn analyze(samples: &[f32; SPECTRUM_LEN], rate: u32) -> [f32; BARS] {
     use std::f32::consts::TAU;
-    let rate = rate.max(8000) as f32;
-    let input: [f32; SPECTRUM_LEN] = std::array::from_fn(|i| {
-        samples[i] * (0.5 - 0.5 * (TAU * i as f32 / SPECTRUM_LEN as f32).cos())
+    static WINDOW: std::sync::LazyLock<[f32; SPECTRUM_LEN]> = std::sync::LazyLock::new(|| {
+        std::array::from_fn(|i| 0.5 - 0.5 * (TAU * i as f32 / SPECTRUM_LEN as f32).cos())
     });
+    let rate = rate.max(8000) as f32;
+    let input: [f32; SPECTRUM_LEN] = std::array::from_fn(|i| samples[i] * WINDOW[i]);
     let high = (rate * 0.45).min(16_000.);
     std::array::from_fn(|i| {
         let hz = 60. * (high / 60.).powf(i as f32 / (BARS - 1) as f32);
@@ -41,6 +48,7 @@ fn analyze(samples: &[f32; SPECTRUM_LEN], rate: u32) -> [f32; BARS] {
     })
 }
 
+#[cfg(test)]
 fn remaining(until: Instant, now: Instant) -> String {
     let seconds = until.saturating_duration_since(now).as_millis().div_ceil(1000);
     format!("{}:{:02}", seconds / 60, seconds % 60)
@@ -48,57 +56,56 @@ fn remaining(until: Instant, now: Instant) -> String {
 
 impl Ctx {
     pub(super) fn draw_spectrum(&self, app: &App, awake: bool) {
-        let active = awake && app.get_visualizer() && app.get_motion() && app.get_playing()
-            && (!app.get_classic() || app.get_fullscreen());
+        let ui=self.ui();let theme=ui.global::<super::Theme>();
+        let vinyl = app.get_fullscreen() && app.get_vinyl();
+        let bars = app.get_spectrum_visible();
+        let active = awake && !app.get_mini() && !app.get_logged_out()
+            && (bars || vinyl || theme.get_live_animated())
+            && app.get_motion() && app.get_playing();
         TAP.listen_spectrum(active);
         let mut st = self.st.borrow_mut();
         let view = &mut st.playback.spectrum;
+        view.motion.tick(app, &theme, awake, &view.levels);
+        if (!bars || !active) && view.model.take().is_some() {
+            app.set_spectrum(ModelRc::default());
+        }
         if !active {
-            if view.model.take().is_some() {
-                view.levels.fill(0.);
-                app.set_spectrum(ModelRc::default());
-            }
+            view.levels.fill(0.);
             return;
         }
         let (writes, samples, rate) = TAP.spectrum();
         let levels = if view.writes != writes { analyze(&samples, rate) } else { [0.; BARS] };
         view.writes = writes;
+        if !bars {
+            view.levels = levels;
+            return;
+        }
         let model = view.model.get_or_insert_with(|| {
             let model = Rc::new(VecModel::from(vec![0.; BARS]));
             app.set_spectrum(ModelRc::from(model.clone()));
             model
         });
         for (i, (level, target)) in view.levels.iter_mut().zip(levels).enumerate() {
-            *level = target.max(*level * 0.79);
-            model.set_row_data(i, *level);
+            let next = target.max(*level * 0.79);
+            *level = if next < 0.005 { 0. } else { next };
+            // При тишине не помечаем неизменившиеся строки на перерисовку.
+            if model.row_data(i) != Some(*level) {
+                model.set_row_data(i, *level);
+            }
         }
     }
 
-    pub(super) fn set_sleep(&self, minutes: i32) {
-        if !(0..=180).contains(&minutes) { return; }
-        let now = Instant::now();
-        let deadline = (minutes > 0).then(|| now + Duration::from_secs(minutes as u64 * 60));
-        self.st.borrow_mut().playback.sleep_until = deadline;
-        let ui = self.ui();
-        let app = ui.global::<App>();
-        app.set_sleep_minutes(minutes);
-        app.set_sleep_left(deadline.map(|end| remaining(end, now)).unwrap_or_default().into());
-    }
-
-    pub(super) fn check_sleep(self: &Rc<Self>) {
-        let Some(until) = self.st.borrow().playback.sleep_until else { return };
-        let now = Instant::now();
-        if until <= now {
-            self.set_sleep(0);
-            self.player.send(Cmd::Pause);
-            self.toast("Таймер сна сработал");
-        } else {
-            let ui = self.ui();
-            let app = ui.global::<App>();
-            let text = remaining(until, now);
-            if app.get_sleep_left() != text.as_str() {
-                app.set_sleep_left(text.into());
-            }
+    pub(super) fn sync_modes(self:&Rc<Self>,app:&App,s:&yamusic_core::player::Shared) {
+        app.set_sleep_minutes(s.sleep.0);
+        let left=s.sleep.1;
+        if app.get_sleep_seconds()!=left as i32 || (s.sleep.0!=0)==app.get_sleep_left().is_empty(){
+            app.set_sleep_seconds(left as i32);
+            app.set_sleep_left(if s.sleep.0==0{Default::default()}else{format!("{}:{:02}",left/60,left%60).into()});
+        }
+        let notice=s.mode_notice;
+        if self.st.borrow().playback.mode_notice!=notice.0{
+            self.st.borrow_mut().playback.mode_notice=notice.0;
+            if !notice.1.is_empty(){self.toast(crate::i18n::tr(notice.1));}
         }
     }
 

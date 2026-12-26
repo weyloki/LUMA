@@ -1,5 +1,6 @@
 // Классическая страница «Радио» (RadioPage) и окно настроек волны над плеером.
 
+import { Avoid } from "library.slint";
 import { Icons, Icon, ScrollBar } from "widgets.slint";
 import { App, T } from "state.slint";
 import { RadioItem, WaveSettingGroup } from "models.slint";
@@ -262,6 +263,7 @@ export component ClassicTune inherits Rectangle {
                 color: Classic.fg;
             }
             Rectangle { height: 6px; }
+            Avoid {}
             for group[g] in App.wave-settings: VerticalLayout {
                 padding-top: 22px;
                 spacing: 10px;
