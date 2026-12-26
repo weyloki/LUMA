@@ -1,11 +1,11 @@
 name: Не собирается
 description: Ошибка при сборке из исходников или упаковке
-labels: [build]
+labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Сначала сверьтесь с [CONTRIBUTING.md](https://github.com/SpolzerMod/yamusic-rs/blob/main/CONTRIBUTING.md): там список зависимостей для каждой системы и решение частой проблемы со скачиванием Skia.
+        Сначала сверьтесь с [CONTRIBUTING.md](https://github.com/weyloki/LUMA/blob/main/CONTRIBUTING.md): там список зависимостей для каждой системы и решение частой проблемы со скачиванием Skia.
 
   - type: input
     id: os
@@ -44,7 +44,7 @@ body:
     id: log
     attributes:
       label: Вывод
-      description: Первая ошибка и строк двадцать перед ней.
+      description: Приложите первую ошибку и несколько строк перед ней. Уберите секреты и личные пути.
       render: text
     validations:
       required: true

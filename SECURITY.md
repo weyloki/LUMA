@@ -1,32 +1,26 @@
-# Безопасность
+# Безопасность LUMA
 
-RS хранит токен вашего аккаунта Яндекса и сам себя обновляет. Ошибка в любом из этих мест опаснее
+LUMA хранит токен вашего аккаунта Яндекса и сам себя обновляет. Ошибка в любом из этих мест опаснее
 обычного бага, поэтому для них отдельный порядок.
 
-Исправления выходят только для последней версии: приложение обновляется само, старые отдельно
-не чинятся.
+Исправления выходят для последней версии LUMA. Плеер предложит установить обновление,
+если в настройках включена проверка новых версий.
 
 ## Как сообщить
 
-Не в публичный issue и не в обсуждения, а через
-[Security → Report a vulnerability](https://github.com/SpolzerMod/yamusic-rs/security/advisories/new).
-Отчёт видят только владельцы репозитория, обсуждение и исправление идут там же.
+Откройте [раздел Security проекта LUMA](https://github.com/weyloki/LUMA/security).
+Если доступна кнопка **Report a vulnerability**, отправьте закрытый отчёт через неё.
+Если кнопки нет, [запросите у автора канал для личной связи](https://github.com/weyloki/LUMA/issues/new?template=2-question.yml).
+В публичном вопросе ограничьтесь просьбой о связи, без описания уязвимости, логов и файлов.
 
-Что написать:
-
-- что происходит и чем это опасно;
-- как повторить, по шагам;
-- версия RS и система;
-- если есть — пример кода, запроса или файла.
-
-Свой токен или лог целиком не прикладывайте: хватит фрагмента, из которого токен убран.
+В закрытом отчёте укажите версию LUMA и операционную систему, опишите последствия
+и шаги для воспроизведения. Если нужен пример запроса или фрагмент лога, уберите из него
+токены, коды входа и личные данные.
 
 ## Что будет дальше
 
-Отчёты о безопасности разбираются раньше всего остального. Подтверждённую уязвимость исправляем
-в закрытой ветке advisory и выпускаем новым релизом, приложение получит его само. После релиза
-advisory публикуется с благодарностью автору отчёта, если он не против, при необходимости с номером
-CVE. Пока исправление не вышло, не рассказывайте об уязвимости публично.
+Пока исправление не вышло, не раскрывайте подробности публично.
+Новые версии публикуются в [релизах LUMA](https://github.com/weyloki/LUMA/releases).
 
 ## Что считается уязвимостью
 
@@ -49,11 +43,10 @@ CVE. Пока исправление не вышло, не рассказыва�
 ## Что не считается
 
 - Ошибки и изменения в API Яндекса, падения приложения и расхождения с оригиналом. Это обычные баги,
-  о них пишите в [issues](https://github.com/SpolzerMod/yamusic-rs/issues).
+  о них пишите в [issues](https://github.com/weyloki/LUMA/issues).
 - Атаки, для которых у злоумышленника уже есть доступ к вашей разблокированной учётной записи, права
   администратора или root.
-- Отсутствие цифровой подписи у exe: подлинность проверяется по SHA-256 и логу сборки, как описано
-  в [README](README.md#как-проверить-что-exe-собран-из-этих-исходников).
+- Отсутствие цифровой подписи у EXE. Контрольную сумму можно сравнить с файлом релиза по [инструкции в README](README.md#вопросы).
 - Сторонние сборки и форки: о них сообщайте их авторам.
 
 ## Как устроена защита
@@ -66,7 +59,7 @@ CVE. Пока исправление не вышло, не рассказыва�
 | Токен на Android | Во внутренней папке приложения, другим приложениям она недоступна. |
 | Сеть | Токен уходит только по https и только на `yandex.ru` и `yandex.net`: это проверяет `token_allowed` в [`crates/core/src/api/client.rs`](crates/core/src/api/client.rs), у неё есть тесты. Кроме Яндекса — только `api.github.com` и локальный Discord. Телеметрии нет. |
 | Обновления | Файл скачивается из релиза на GitHub и сверяется с SHA-256, который GitHub посчитал при загрузке: [`src/platform/update.rs`](src/platform/update.rs). |
-| Сборка | Релизы собирает GitHub Actions из кода тега, лог открыт. Два прогона одного тега дают побайтно одинаковые exe, бинарник и `.deb`, это можно проверить форком, как описано в [README](README.md#как-проверить-что-exe-собран-из-этих-исходников). |
+| Сборка | [Задание сборки Windows](.github/workflows/build.yml) выводит SHA-256 в журнал. Задание `release` переименовывает EXE в `LUMA-Liquid.exe`. |
 
 Если вы потеряли компьютер или больше не доверяете приложению, отзовите токен на
 [id.yandex.ru](https://id.yandex.ru/security): «Безопасность → Входы и устройства».
@@ -75,8 +68,7 @@ CVE. Пока исправление не вышло, не рассказыва�
 
 ## In English
 
-Please report security issues privately via
-[Report a vulnerability](https://github.com/SpolzerMod/yamusic-rs/security/advisories/new), never in public
-issues or discussions. Include what happens, how to reproduce it, the RS version and your OS, but not your
-token. Only the latest release gets fixes. Confirmed issues are fixed in a private advisory, shipped as a new
-release and then disclosed with credit to the reporter.
+Use **Report a vulnerability** on the [LUMA Security tab](https://github.com/weyloki/LUMA/security) if available.
+Otherwise [ask for a private contact channel](https://github.com/weyloki/LUMA/issues/new?template=2-question.yml)
+without posting any vulnerability details or attachments. In private, include the LUMA version,
+operating system, impact and steps to reproduce. Leave out tokens, sign-in codes and personal data.

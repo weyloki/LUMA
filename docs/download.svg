@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="236" height="46" viewBox="0 0 236 46" role="img" aria-labelledby="title">
+  <title id="title">LUMA · Windows x64 · .exe</title>
+  <rect width="236" height="46" rx="14" fill="#ada5ff"/>
+  <g fill="none" stroke="#15182d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M29 13v13m-5-5 5 5 5-5M20 27v3q0 2 2 2h14q2 0 2-2v-3"/>
+  </g>
+  <g fill="#15182d" font-family="Segoe UI, Arial, sans-serif" font-weight="600" text-anchor="middle">
+    <text x="106" y="29" font-size="17">Windows x64</text>
+    <rect x="174" y="10" width="48" height="26" rx="8" fill="#fff" fill-opacity=".4"/>
+    <text x="198" y="28" font-size="14">.exe</text>
+  </g>
+</svg>

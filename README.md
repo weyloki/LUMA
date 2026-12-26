@@ -1,260 +1,125 @@
-# LUMA
-
-Музыкальный плеер для Windows на основе [Яндекс Музыки RS](https://github.com/SpolzerMod/yamusic-rs).
-
-**[Скачать LUMA для Windows](https://github.com/weyloki/LUMA/releases/latest/download/LUMA-Liquid.exe)** · [Обновления](docs/LUMA-updates.md) · [Поддержать проект](https://www.donationalerts.com/r/whtesorrow)
-
-Если у вас LUMA версии 1.2.2 или старше, полностью закройте плеер через трей и замените старый EXE новым. Начиная с 1.2.3 плеер сам сообщит о новой версии и предложит установить её.
-
-<details>
-<summary>Документация исходного проекта Яндекс Музыка RS</summary>
-
 <div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="icons/luma-dark.svg">
+    <img src="icons/luma-light.svg" width="228" alt="LUMA">
+  </picture>
 
-<img src="docs/logo.png" width="112" height="112" alt="">
+**Неофициальный плеер Яндекс Музыки для Windows 10 и 11 (x64)**
 
-# Яндекс Музыка RS
+Слушайте «Мою волну» и свои плейлисты. Настройте цвета, фон и прозрачность в редакторе Liquid Glass.
 
-Яндекс Музыка в одном exe на 26 МБ: тот же интерфейс, но в 13 раз меньше памяти.
+[![Скачать LUMA для Windows x64](docs/download.svg)](https://github.com/weyloki/LUMA/releases/latest/download/LUMA-Liquid.exe)
 
-**Русский** · [English](README.en.md)
-
-[![Релиз](https://img.shields.io/github/v/release/SpolzerMod/yamusic-rs?label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7&color=ffd60a&labelColor=1c1c1f)](https://github.com/SpolzerMod/yamusic-rs/releases/latest)
-[![Скачиваний](https://img.shields.io/github/downloads/SpolzerMod/yamusic-rs/total?label=%D1%81%D0%BA%D0%B0%D1%87%D0%B8%D0%B2%D0%B0%D0%BD%D0%B8%D0%B9&color=2b2b30&labelColor=1c1c1f)](https://github.com/SpolzerMod/yamusic-rs/releases)
-[![Звёзды](https://img.shields.io/github/stars/SpolzerMod/yamusic-rs?label=%D0%B7%D0%B2%D1%91%D0%B7%D0%B4&color=2b2b30&labelColor=1c1c1f)](https://github.com/SpolzerMod/yamusic-rs/stargazers)
-
-<a href="https://github.com/SpolzerMod/yamusic-rs/releases/latest/download/yamusic-rs.exe"><img height="40" alt="Скачать для Windows" src="https://img.shields.io/badge/Windows-%D1%81%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20.exe-ffd60a?style=for-the-badge&logo=windows&logoColor=white&labelColor=1c1c1f"></a>&nbsp;
-<a href="#linux"><img height="40" alt="Linux: deb, rpm, AppImage" src="https://img.shields.io/badge/Linux-deb%20%C2%B7%20rpm%20%C2%B7%20AppImage-ffd60a?style=for-the-badge&logo=linux&logoColor=white&labelColor=1c1c1f"></a>&nbsp;
-<a href="https://github.com/SpolzerMod/yamusic-rs/releases/latest/download/yamusic-rs-arm64-v8a.apk"><img height="40" alt="Скачать для Android" src="https://img.shields.io/badge/Android-%D1%81%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20.apk-ffd60a?style=for-the-badge&logo=android&logoColor=white&labelColor=1c1c1f"></a>
-
-<br><br>
-
-<img src="docs/compare.gif" width="100%" alt="Шторка: слева официальное приложение, справа Яндекс Музыка RS. Страницы альбома и исполнителя в светлой и тёмной теме">
-
-<sub>Слева официальное приложение, справа RS. Аккаунт, страница и момент одни и те же.</sub>
+[Все версии](https://github.com/weyloki/LUMA/releases) · [Помощь](#вопросы) · [Сообщить об ошибке](https://github.com/weyloki/LUMA/issues/new/choose) · [English](README.en.md)
 
 </div>
 
-<br>
+![Плейлист «Идеальный бит» в LUMA. Слева поиск и коллекция, справа обложка, кнопки «Слушать», «Трейлер» и закрепление](docs/screenshots/playlist.jpg)
 
-Официальная Яндекс Музыка для компьютера — это сайт внутри Electron: семь процессов и около 850 МБ
-памяти. RS повторяет её до пикселя, с теми же шрифтами, цветами и страницами, но написана на Rust
-и рисует окно сама. Один файл, один процесс, 64 МБ. Есть сборки для Windows, Linux и Android.
+## Первый запуск
 
-Проект неофициальный и с Яндексом не связан. Нужен ваш аккаунт Яндекса, а для полных треков — Плюс,
-как и в официальном приложении. Интерфейс на русском, английском, узбекском или казахском, тоже как
-в официальном приложении.
+1. Скачайте [**LUMA-Liquid.exe**](https://github.com/weyloki/LUMA/releases/latest/download/LUMA-Liquid.exe) и запустите его из папки, в которую у вас есть доступ на запись. Установщик не нужен.
+2. Откройте [ya.ru/device](https://ya.ru/device) на компьютере или телефоне. Войдите в нужный аккаунт Яндекса, введите код из окна LUMA и подтвердите вход. Для полных треков нужен Яндекс Плюс.
+3. Откройте **Радио** и включите **Мою волну**. Если знаете, что хотите послушать, найдите трек, альбом или плейлист через **Поиск**.
 
-## Что умеет
+Попробуйте найти плейлист **«Идеальный бит»** со скриншота. Нажмите **Трейлер**, чтобы услышать короткие фрагменты песен, или **Слушать**, чтобы включить плейлист. Булавка закрепит его на боковой панели, а сердечко у трека добавит песню в «Мне нравится».
 
-Всё, к чему вы привыкли в официальном приложении: «Моя волна», коллекция, поиск, подкасты и книги,
-текст песни, эквалайзер, мини-плеер. Плюс то, чего там нет:
+## Оформление и звук
 
-- классическое оформление, как в старом приложении из Microsoft Store, со своим «Радио»;
-- скачивание треков в обычные файлы с обложкой и тегами, по папкам «Исполнитель/Альбом»;
-- режим «Лёгкий» без анимаций;
-- статус «Слушает …» в Discord.
-
-<img src="docs/lyrics.gif" width="100%" alt="Полноэкранный плеер RS: обложка слева, справа текст песни прокручивается вместе с треком">
-
-## Сколько весит
-
-| Windows | Официальное | RS |
-| :--- | ---: | ---: |
-| Память | 852 МБ | **64 МБ** |
-| Процессы | 7 | **1** |
-| Размер на диске | 356 МБ | **26 МБ** |
-| Процессор | 2,9% | **0,4%** |
-
-| Android | Официальное | RS |
-| :--- | ---: | ---: |
-| Размер APK | 59 МБ | **12,5 МБ** |
-| Память | ~235 МБ | **~100 МБ** |
-| Процессор в фоне | 15–26% | **2%** |
-
-<details>
-<summary><b>Как мерили</b></summary>
-
-<br>
-
-<img src="docs/live.gif" width="100%" alt="Графики памяти и процессора за 50 секунд. Официальное приложение держится около 800–850 МБ, RS — около 60 МБ. Процессор в среднем 2,9% против 0,4%">
-
-Оба приложения по очереди проходят один сценарий, клики идут по таймеру: запуск, на 10-й секунде
-«Для вас и Тренды» с прокруткой, на 24-й включается трек, на 32-й полноэкранный плеер с текстом.
-Каждые полсекунды снимаются Private Bytes и процессорное время всех процессов приложения, память
-в таблице — в конце сценария. Размер — папка установленного оригинала против одного `yamusic-rs.exe`.
-
-Windows 11, Core i3-13100, 2560×1440 с масштабом 125%, окно 1280×800. Android — эмулятор
-с Android 15, музыка играет в фоне. На вашем железе цифры будут другими, но разница того же порядка.
-
-</details>
-
-## Установка
-
-### Windows
-
-1. Скачайте [`yamusic-rs.exe`](https://github.com/SpolzerMod/yamusic-rs/releases/latest/download/yamusic-rs.exe)
-   и положите в любую папку. Установщика нет, всё в одном файле.
-2. Запустите. Приложение покажет код: введите его на [ya.ru/device](https://ya.ru/device)
-   с компьютера или телефона.
-
-У exe нет цифровой подписи, поэтому SmartScreen при первом запуске может сказать «Windows защитила
-ваш компьютер». Нажмите «Подробнее» и «Выполнить в любом случае». Exe собирается на GitHub Actions
-из исходников, как это проверить — [в вопросах](#как-проверить-что-exe-собран-из-этих-исходников).
-
-<details>
-<summary><b>Обновление и удаление</b></summary>
-
-<br>
-
-Приложение само проверяет новые версии. Кнопка «Обновить» скачивает новый exe, сверяет SHA-256
-с релизом и перезапускается. Если папка закрыта для записи (например, `Program Files`), откроется
-страница релиза, и файл можно заменить руками.
-
-Чтобы удалить: выключите автозапуск в настройках, если включали, удалите `yamusic-rs.exe` и папку
-`%APPDATA%\yamusic-rs` с настройками и кэшем. Скачанные треки лежат в `Музыка\Яндекс Музыка`.
-
-</details>
-
-### Linux
-
-| Система | Файл | Установка |
-| :--- | :--- | :--- |
-| Debian, Ubuntu, Mint | `yamusic-rs_<версия>-1_amd64.deb` | `sudo apt install ./yamusic-rs_*.deb` |
-| Fedora, openSUSE | `yamusic-rs-<версия>-1.x86_64.rpm` | `sudo dnf install ./yamusic-rs-*.rpm` |
-| Arch | [`PKGBUILD`](packaging/aur/PKGBUILD) | `makepkg -si` |
-| Любая другая | [`yamusic-rs-x86_64.AppImage`](https://github.com/SpolzerMod/yamusic-rs/releases/latest/download/yamusic-rs-x86_64.AppImage) | `chmod +x` и запустить |
-
-Для ARM (Raspberry Pi 4/5, Asahi Linux) — те же файлы с `arm64` или `aarch64` в имени. В меню
-приложение называется «Яндекс Музыка RS», вход так же по коду.
-
-<details>
-<summary><b>AppImage не запускается, обновление, удаление</b></summary>
-
-<br>
-
-Если AppImage пишет `Cannot mount AppImage`, поставьте `fuse3` или запускайте так:
-`APPIMAGE_EXTRACT_AND_RUN=1 ./yamusic-rs-x86_64.AppImage`.
-
-О новой версии приложение сообщит само, пакет ставится поверх старого той же командой.
-Удаляется через `apt remove` или `dnf remove`. Настройки лежат в `~/.config/yamusic-rs`,
-кэш в `~/.cache/yamusic-rs`, токен — в связке ключей под именем «Яндекс Музыка RS».
-
-</details>
-
-### Android
-
-Скачайте [`yamusic-rs-arm64-v8a.apk`](https://github.com/SpolzerMod/yamusic-rs/releases/latest/download/yamusic-rs-arm64-v8a.apk)
-на телефон, разрешите установку из браузера или файлового менеджера и войдите по коду на
-[ya.ru/device](https://ya.ru/device). Музыка играет в фоне и управляется из шторки. Новую версию
-приложение предложит в профиле, APK ставится поверх с сохранением входа и настроек.
-
-## Где работает
-
-| Система | |
+| Настройки → Оформление | Панель плеера → значок ползунков |
 | :--- | :--- |
-| **Windows 11** x64 | Основная, проверяется каждая версия. |
-| **Windows 10** x64 | Работает, регулярно не проверяется. Углы окна прямые. |
-| **Linux** x86_64 и ARM64 | glibc 2.35+: Ubuntu 22.04+, Debian 12+, Mint 21+, Fedora, openSUSE, Arch. Wayland и X11. |
-| **Android** 8+ | 64-битный ARM. |
-| Аврора ОС | Неофициальная сборка от [danilvoe](https://github.com/danilvoe/yamusic-rs/releases), мы её не проверяем. |
-| Windows на ARM | Должна работать через эмуляцию x64, не проверялась. |
-| Windows 7 и 8.1 | Не поддерживается: текущий Rust под них не собирает. |
-| macOS | Не планируется. |
+| ![Редактор Liquid Glass с восемью темами и кнопкой выбора фона](docs/screenshots/themes.jpg) | ![Три уровня качества звука и переключатель эквалайзера](docs/screenshots/sound.jpg) |
+| Выберите светлую **Pearl Glass** или тёмную **Midnight Glass**. Добавьте фон, настройте прозрачность панелей в **Расширенных параметрах** и нажмите **Применить**. | При медленном интернете выберите **Экономичное**. Для треков без потерь выберите **Превосходное**, если у записи есть такая версия. Ниже можно включить эквалайзер. |
 
-Шрифты и иконки RS берёт из установленного официального приложения, а если его нет — один раз
-скачивает с music.yandex.ru.
+<details>
+<summary><b>Как сохранить свою тему и поделиться ею</b></summary>
+
+В разделе **Мои темы** введите имя, нажмите **Сохранить тему**, затем **Применить**.
+Для обмена укажите полный путь к новому файлу с расширением `.json` и нажмите **Экспорт JSON**.
+Фоновое изображение и путь к нему в файл не попадут.
+
+На другом компьютере укажите путь к этому файлу, нажмите **Импорт JSON** и проверьте результат. Выберите фон отдельно и нажмите **Применить**. Кнопка **Отменить** вернёт прежний вид.
+
+</details>
+
+Если мешают анимации, выберите **Настройки → Режим работы → Лёгкий**.
+
+## Управление
+
+Справа на нижней панели нажмите **Очередь**, чтобы посмотреть, что играет дальше. Кнопка **Текст песни** рядом открывает слова в полноэкранном плеере, если они доступны для трека.
+
+| Клавиши по умолчанию | Действие |
+| :--- | :--- |
+| <kbd>K</kbd> · <kbd>M</kbd> | Пауза или воспроизведение · выключить или включить звук |
+| <kbd>P</kbd> · <kbd>N</kbd> | Предыдущий · следующий трек |
+| <kbd>←</kbd> · <kbd>→</kbd> | На две секунды назад · вперёд |
+| <kbd>↑</kbd> · <kbd>↓</kbd> | Громче · тише |
+| <kbd>W</kbd> | Открыть или закрыть полноэкранный плеер |
+
+Клавиши работают в окне LUMA, когда вы не вводите текст. Для перехода в мини-плеер нажмите значок рядом с кнопкой сворачивания окна.
+
+<details>
+<summary><b>Все клавиши и переназначение</b></summary>
+
+Откройте **Настройки → Горячие клавиши**, нажмите на клавишу напротив действия и задайте новую.
+
+![Окно назначения клавиш для воспроизведения, громкости, лайков, повтора и перемешивания](docs/screenshots/shortcuts.jpg)
+
+</details>
+
+## Обновления
+
+С версии **1.2.3** LUMA проверяет [релизы на GitHub](https://github.com/weyloki/LUMA/releases/latest). Нажмите **Обновить** в уведомлении или откройте **Настройки → Проверить обновления**. Перед заменой файла плеер сверит размер и SHA-256, затем перезапустится.
+
+**Если у вас 1.2.2 или более ранняя версия**, один раз обновите плеер вручную. Щёлкните правой кнопкой по значку LUMA в трее, выберите **Закрыть приложение** и замените старый EXE новым. Так же можно поступить, если Windows мешает заменить файл при обновлении.
 
 ## Вопросы
 
-#### Это безопасно? Куда уходит мой токен?
+<details>
+<summary><b>Код входа истёк. Как получить другой?</b></summary>
 
-Пароль приложение не видит: вход идёт по коду через ya.ru/device. Токен хранится зашифрованным
-(DPAPI на Windows, связка ключей на Linux) и уходит только на `yandex.ru` и `yandex.net`. Ещё
-приложение ходит на GitHub за обновлениями и в Discord на этом же компьютере, если включён статус.
-Телеметрии нет. Подробности и как отозвать токен — в [SECURITY.md](SECURITY.md#как-устроена-защита).
-
-#### Как проверить, что exe собран из этих исходников?
-
-Релизы собирает GitHub Actions из кода тега, руками ничего не загружается. Хеши файлов напечатаны
-в логе сборки (шаг «SHA-256») и совпадают с хешами в релизе. Сборка воспроизводимая: exe, бинарник
-и `.deb` из одного кода получаются побайтно одинаковыми, так что можно сделать форк с именем
-`yamusic-rs`, собрать тот же тег и сравнить. Хеш скачанного файла:
-
-```powershell
-Get-FileHash .\yamusic-rs.exe -Algorithm SHA256
-```
-
-#### Почему так мало памяти?
-
-Оригинал — это сайт в Chromium с отдельными процессами под окно, страницу, видеокарту и звук.
-RS — обычная программа: интерфейс на [Slint](https://slint.dev), рисует его [Skia](https://skia.org)
-на процессоре. Видеокарта сделала бы прокрутку чуть дешевле, но один драйвер забирает 100–150 МБ.
-
-#### Как включить классическое оформление?
-
-«Настройки → Интерфейс → Классический». Вход, коллекция и настройки у обоих оформлений общие.
-
-#### Можно запускать сразу в трее?
-
-Да, `yamusic-rs.exe --tray`. Второй запуск не открывает вторую копию, а показывает уже открытое окно.
-
-#### Что-то сломалось
-
-Лог лежит в `%APPDATA%\yamusic-rs\log.txt`, на Linux в `~/.config/yamusic-rs/log.txt`. API Яндекса
-неофициальный и иногда меняется. Откройте [issue](https://github.com/SpolzerMod/yamusic-rs/issues/new/choose),
-форма подскажет, что приложить. Просто вопрос — в [обсуждения](https://github.com/SpolzerMod/yamusic-rs/discussions/categories/q-a).
-
-## Как помочь
-
-Нашли ошибку или расхождение с оригиналом — откройте [issue](https://github.com/SpolzerMod/yamusic-rs/issues/new/choose).
-Если дело в безопасности токена или обновлений, пишите не в issue, а через
-[Report a vulnerability](https://github.com/SpolzerMod/yamusic-rs/security/advisories/new).
-
-Хотите прислать код — всё про сборку и pull request в [CONTRIBUTING.md](CONTRIBUTING.md), задачи
-попроще помечены [good first issue](https://github.com/SpolzerMod/yamusic-rs/labels/good%20first%20issue).
-
-RS бесплатный и без рекламы. Если пригодился, можно поддержать через
-[CloudTips](https://pay.cloudtips.ru/p/befb620d) или просто поставить звезду.
-
-<a href="https://star-history.com/#SpolzerMod/yamusic-rs&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=SpolzerMod/yamusic-rs&type=Date&theme=dark">
-    <img alt="График звёзд проекта по датам" src="https://api.star-history.com/svg?repos=SpolzerMod/yamusic-rs&type=Date" width="100%">
-  </picture>
-</a>
-
-## Разработка
-
-```bash
-git clone https://github.com/SpolzerMod/yamusic-rs
-cd yamusic-rs
-cargo run-fast
-```
-
-Нужен Rust 1.95+, на Windows ещё Build Tools с C++, на Linux компилятор C и заголовки библиотек.
-Подробно — в [CONTRIBUTING.md](CONTRIBUTING.md).
-
-- `crates/core` — ядро без интерфейса: API Яндекса, плеер, звук, кэш и настройки;
-- `src/` и `ui/` — окно для Windows и Linux;
-- `android/` — оболочка для Android.
-
-Интерфейс не рисовали на глаз: цвета и размеры сняты из CSS оригинала скриптами в `tools/`, новые
-экраны сверяются с ним попиксельно. Как устроен код — в [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-### Участники
-
-<a href="https://github.com/SpolzerMod/yamusic-rs/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=SpolzerMod/yamusic-rs" alt="Участники проекта">
-</a>
-
-## Лицензия
-
-Код под [GNU GPL 3.0](LICENSE): его можно использовать, менять и раздавать, но изменённая версия
-должна выходить под той же лицензией и с исходниками. Copyright © 2026 Spolzer.
-
-Шестерёнка в логотипе — логотип Rust от Rust Foundation, лицензия
-[CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). Шрифты, иконки и словари Яндекса в репозиторий
-не входят: RS берёт их с вашего компьютера или с music.yandex.ru.
+Код действует около пяти минут. Нажмите **Получить новый код** в LUMA и повторите вход на [ya.ru/device](https://ya.ru/device). Пароль вводится только на сайте Яндекса.
 
 </details>
+
+<details>
+<summary><b>Как запустить LUMA сразу в трее?</b></summary>
+
+Запустите `LUMA-Liquid.exe --tray`. Повторный запуск EXE покажет уже открытое окно.
+
+</details>
+
+<details>
+<summary><b>Где хранятся настройки?</b></summary>
+
+Настройки и журнал лежат в `%APPDATA%\yamusic-rs`. Имя папки осталось от исходного проекта. Свои темы LUMA хранит в `glass-v1.json`.
+
+</details>
+
+<details>
+<summary><b>Как проверить скачанный файл?</b></summary>
+
+Откройте PowerShell в папке с EXE. Выполните команду и сравните результат с SHA-256 файла в [соответствующем релизе](https://github.com/weyloki/LUMA/releases).
+
+```powershell
+Get-FileHash .\LUMA-Liquid.exe -Algorithm SHA256
+```
+
+</details>
+
+<details>
+<summary><b>Как работает плеер?</b></summary>
+
+После входа LUMA получает коллекцию и рекомендации из Яндекс Музыки. При нажатии **Слушать** интерфейс на Slint передаёт команду плееру на Rust. Он загружает аудио, декодирует его и выводит звук в отдельном потоке. Обложки и данные страниц кэшируются на компьютере.
+
+[Как устроен код](docs/ARCHITECTURE.md) · [Сборка из исходников](CONTRIBUTING.md) · [Выпуск обновлений](docs/LUMA-updates.md)
+
+</details>
+
+## Помощь и участие
+
+[Задайте вопрос, сообщите об ошибке или предложите идею](https://github.com/weyloki/LUMA/issues/new/choose). Для ошибки укажите версию LUMA из раздела **Настройки → О приложении**, версию Windows и шаги для повторения. Скройте на скриншотах данные профиля, личные плейлисты и коды входа. Для сообщений об уязвимостях есть [отдельная инструкция](SECURITY.md).
+
+LUMA — независимая версия [Яндекс Музыки RS](https://github.com/SpolzerMod/yamusic-rs) (© 2026 Spolzer). Проект не связан с Яндексом. Спасибо [участникам исходного проекта](https://github.com/SpolzerMod/yamusic-rs/graphs/contributors) за открытый код.
+
+[GNU GPL 3.0](LICENSE) · [Поддержать LUMA](https://www.donationalerts.com/r/whtesorrow)

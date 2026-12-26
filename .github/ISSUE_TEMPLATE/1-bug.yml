@@ -5,7 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Сначала проверьте [последнюю версию](https://github.com/SpolzerMod/yamusic-rs/releases/latest) и [старые issue](https://github.com/SpolzerMod/yamusic-rs/issues?q=is%3Aissue). Расхождение с оригиналом — в форму «Не как в оригинале», безопасность токена и обновлений — в [Report a vulnerability](https://github.com/SpolzerMod/yamusic-rs/security/advisories/new). Issues in English are welcome too.
+        Проверьте [последний релиз LUMA](https://github.com/weyloki/LUMA/releases/latest) и [похожие обращения](https://github.com/weyloki/LUMA/issues?q=is%3Aissue).
+        Для уязвимостей следуйте [инструкции](https://github.com/weyloki/LUMA/blob/main/SECURITY.md). You can write in English.
 
   - type: dropdown
     id: platform
@@ -22,9 +23,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: Версия RS
-      description: «Настройки → О приложении», на Android — внизу профиля.
-      placeholder: "1.2.0"
+      label: Версия LUMA
+      description: Откройте «Настройки → О приложении». Для своей сборки можно указать коммит.
+      placeholder: "1.2.3"
     validations:
       required: true
 
@@ -41,11 +42,12 @@ body:
     id: skin
     attributes:
       label: Оформление
-      description: «Настройки → Интерфейс». На Android — всегда современное.
+      description: Если ошибка связана с темой, укажите её название в описании.
       options:
-        - Современное
+        - Современное (Liquid Glass)
         - Классическое
-        - Неважно, в обоих
+        - Оба варианта
+        - Не знаю или приложение не запускается
     validations:
       required: true
 
@@ -53,7 +55,7 @@ body:
     id: what
     attributes:
       label: Что случилось
-      description: Что вы видите. Скриншот или запись экрана можно перетащить прямо сюда.
+      description: Что вы видите. Можно прикрепить снимок проблемной области без личных данных.
     validations:
       required: true
 
@@ -73,14 +75,14 @@ body:
     id: expected
     attributes:
       label: Что должно было произойти
-      description: Как ведёт себя официальное приложение, если вы проверяли.
+      description: Опишите ожидаемый результат.
 
   - type: textarea
     id: log
     attributes:
       label: Лог
       description: |
-        Последние строки `%APPDATA%\yamusic-rs\log.txt`, на Linux — `~/.config/yamusic-rs/log.txt`. Токена там нет, но в адресах запросов может встретиться числовой id аккаунта, его можно заменить на `***`.
+        При необходимости вставьте несколько строк из `%APPDATA%\yamusic-rs\log.txt`. Уберите идентификаторы, токены, личные пути и адреса запросов.
       render: text
 
   - type: checkboxes
@@ -92,5 +94,5 @@ body:
           required: true
         - label: Похожих issue среди открытых и закрытых нет.
           required: true
-        - label: В логе и на скриншотах нет того, что я не хочу показывать (id аккаунта, закрепы, рекомендации).
+        - label: В сообщении и вложениях нет личных данных и кодов входа.
           required: true

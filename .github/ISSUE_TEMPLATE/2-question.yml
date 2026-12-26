@@ -1,0 +1,22 @@
+name: Вопрос
+description: Установка, вход, настройка или использование LUMA
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Загляните в [инструкцию и ответы на вопросы](https://github.com/weyloki/LUMA#вопросы).
+        Эту форму видят все. Не публикуйте коды входа, личные данные и подробности уязвимостей.
+  - type: textarea
+    id: question
+    attributes:
+      label: Вопрос
+      description: Что хотите сделать и на каком шаге нужна помощь?
+      placeholder: Как перенести мою тему на другой компьютер?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Версии LUMA и Windows
+      placeholder: LUMA 1.2.3, Windows 11
