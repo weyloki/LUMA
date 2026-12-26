@@ -277,7 +277,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     let window = ui.as_weak();
     ui.global::<Theme>().on_browse(move || {
         let Some(ui) = window.upgrade() else { return };
-        if let Some(path) = sys::pick_image(ui.window(), "Выбрать фон LUMA") {
+        if let Some(path) = sys::pick_wallpaper(ui.window()) {
             ui.global::<Theme>().invoke_action("photo".into(), path.into(), 0);
         }
     });

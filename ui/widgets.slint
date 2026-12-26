@@ -665,6 +665,7 @@ export component CarouselMemory {
 // PgUp/PgDn и Home/End листают страницу. Клавиши Slint отдаёт только элементу с фокусом,
 // поэтому фокус держит полоса; поле ввода с фокусом (`field-focused`) оставляет их себе.
 export component ScrollBar inherits Rectangle {
+    in property <bool> always-visible;
     in-out property <length> content-y;
     in property <length> content-height;
     in property <bool> field-focused;
@@ -789,7 +790,7 @@ export component ScrollBar inherits Rectangle {
             width: 8px;
             height: parent.height - 16px;
             border-radius: 4px;
-            visible: root.range > 0 && (root.scrolling || thumb.pressed);
+            visible: root.range > 0 && (root.always-visible || root.scrolling || thumb.pressed);
             background: thumb.has-hover || thumb.pressed ? Theme.surface-color-primary-enabled-entity : Theme.controls-color-primary-default-disabled;
         }
     }

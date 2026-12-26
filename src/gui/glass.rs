@@ -1,3 +1,6 @@
+#[path = "glass/wallpaper.rs"]
+mod wallpaper;
+
 use super::{App, AppWindow, Theme};
 use serde::{Deserialize, Serialize};
 use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
@@ -48,6 +51,14 @@ impl Default for Style {
     }
 }
 impl Style {
+    fn set_color(&mut self, slot: usize, value: u32) {
+        self.colors[slot] = Some(value);
+        if slot == 0 {
+            // Выбранный вручную акцент имеет приоритет над цветом обложки.
+            self.levels[12] = 0;
+        }
+    }
+
     fn valid(&self) -> bool {
         self.version == 1
             && (0..=2).contains(&self.mode)
@@ -143,7 +154,7 @@ fn channels(v: u32) -> [i32; 7] {
     } else {
         240 + 60 * (r - g) / d
     };
-    [r, g, b, a as i32, h.rem_euclid(360), 100 * d / m.max(1), 100 * m / 255]
+    [r, g, b, a as i32, h.rem_euclid(360), (100 * d + m / 2) / m.max(1), (100 * m + 127) / 255]
 }
 fn color([r, g, b, a, h, s, v]: [i32; 7], hsv: bool) -> u32 {
     let f = |n: i32| {
@@ -162,66 +173,46 @@ fn render(t: &Theme, l: &Library, slot: usize) -> [i32; 7] {
     t.set_custom(model(s.colors.map(|v| v.is_some())));
     t.set_paints(model(s.colors.map(|v| Color::from_argb_encoded(v.unwrap_or_default()))));
     t.set_saved(model(l.saved.keys().map(|n| SharedString::from(n.as_str()))));
-    t.set_recent(model(l.recent.iter().map(|v| SharedString::from(hex(*v)))));
+    t.set_recent(model(l.recent.iter().copied().map(Color::from_argb_encoded)));
     t.set_wallpaper(s.photo.clone().into());
     t.set_slot(slot as i32);
-    let v = s.colors[slot].unwrap_or_else(|| {
-        [
-            t.get_accent(),
-            t.get_canvas(),
-            t.get_side(),
-            t.get_deck(),
-            t.get_ink(),
-            t.get_muted(),
-            t.get_glyph(),
-            t.get_edge(),
-            t.get_active(),
-            t.get_progress(),
-            t.get_ribbon(),
-        ][slot]
-            .as_argb_encoded()
-    });
+    let sample = [
+        t.get_accent(),
+        t.get_canvas(),
+        t.get_side(),
+        t.get_deck(),
+        t.get_ink(),
+        t.get_muted(),
+        t.get_glyph(),
+        t.get_edge(),
+        t.get_active(),
+        t.get_progress(),
+        t.get_ribbon(),
+    ][slot];
+    let v = sample.as_argb_encoded();
     t.set_hex(hex(v).into());
+    t.set_sample(sample);
     let c = channels(v);
     t.set_channels(model(c));
     c
 }
-fn photo(ui: &AppWindow, s: &Style) {
-    let weak = ui.as_weak();
-    let file = s.photo.clone();
-    let blur = s.levels[13];
-    let t = ui.global::<Theme>();
-    if file.is_empty() {
-        t.set_photo(Default::default());
-        return;
+fn wheel() -> slint::Image {
+    const SIZE: u32 = 360;
+    let mut buffer = slint::SharedPixelBuffer::new(SIZE, SIZE);
+    let radius = SIZE as f32 / 2.;
+    for (i, rgba) in buffer.make_mut_bytes().chunks_exact_mut(4).enumerate() {
+        let x = (i as u32 % SIZE) as f32 + 0.5 - radius;
+        let y = (i as u32 / SIZE) as f32 + 0.5 - radius;
+        let distance = x.hypot(y);
+        if distance <= radius {
+            let hue = y.atan2(x).to_degrees().round() as i32;
+            let saturation = (distance * 100. / radius).round() as i32;
+            let alpha = ((radius - distance).min(1.) * 255.) as i32;
+            let rgb = color([0, 0, 0, alpha, hue.rem_euclid(360), saturation, 100], true);
+            rgba.copy_from_slice(&rgb.rotate_left(8).to_be_bytes());
+        }
     }
-    t.set_status("Загрузка изображения…".into());
-    std::thread::spawn(move || {
-        let img = (|| {
-            let mut rdr = image::ImageReader::open(&file).ok()?.with_guessed_format().ok()?;
-            let mut limits = image::Limits::default();
-            limits.max_alloc = Some(128 << 20);
-            rdr.limits(limits);
-            let img = rdr.decode().ok()?.thumbnail(1600, 1000);
-            Some(if blur > 0 { img.blur(blur as f32) } else { img }.to_rgba8())
-        })();
-        let _ = weak.upgrade_in_event_loop(move |ui| {
-            let t = ui.global::<Theme>();
-            if t.get_wallpaper() != file || slint::Model::row_data(&t.get_levels(), 13) != Some(blur) {
-                return;
-            }
-            if let Some(img) = img {
-                t.set_status("Фон загружен".into());
-                t.set_photo(slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(
-                    img.as_raw(),
-                    img.width(),
-                    img.height(),
-                )))
-            } else {
-                t.set_status("Не удалось прочитать изображение".into())
-            }
-        });
-    });
+    slint::Image::from_rgba8(buffer)
 }
 fn read_style(file: &str) -> Option<Style> {
     let mut data = Vec::new();
@@ -249,7 +240,7 @@ pub(super) fn bind(ui: &AppWindow, system_light: fn() -> bool) {
     let mut original = l.clone();
     let mut slot = 0;
     let mut ch = render(&t, &l, slot);
-    photo(ui, &l.current);
+    wallpaper::load(ui, l.current.photo.clone(), l.current.levels[13]);
     let weak = ui.as_weak();
     let timer = slint::Timer::default();
     let state = std::cell::RefCell::new(move |cmd: SharedString, arg: SharedString, n: i32| {
@@ -296,6 +287,9 @@ pub(super) fn bind(ui: &AppWindow, system_light: fn() -> bool) {
                 return;
             }
             "open" => {
+                if t.get_wheel().size().width == 0 {
+                    t.set_wheel(wheel());
+                }
                 l.current.mode = match app.get_theme_mode().as_str() {
                     "dark" => 1,
                     "light" => 0,
@@ -309,6 +303,13 @@ pub(super) fn bind(ui: &AppWindow, system_light: fn() -> bool) {
                 t.set_editing(false);
             }
             "apply" => {
+                if t.get_photo_loading() && l.current.photo != original.current.photo {
+                    return;
+                }
+                if t.get_photo_error() && l.current.photo != original.current.photo {
+                    t.set_status("Выберите другой фон или уберите его".into());
+                    return;
+                }
                 if persist(&l).is_err() {
                     t.set_status("Не удалось сохранить настройки".into());
                     return;
@@ -318,39 +319,48 @@ pub(super) fn bind(ui: &AppWindow, system_light: fn() -> bool) {
                     format!("theme:{}", ["light", "dark", "system"][l.current.mode as usize]).into(),
                 );
             }
-            "preset" => l.current = Style::preset(n),
+            "preset" => {
+                let mut preset = Style::preset(n);
+                preset.photo = std::mem::take(&mut l.current.photo);
+                preset.levels[13..=14].copy_from_slice(&l.current.levels[13..=14]);
+                l.current = preset;
+            }
             "reset" => l.current = Style::default(),
             "mode" if idx < 3 => l.current.mode = n,
             "slot" if idx < 11 => slot = idx,
             "clear" => l.current.colors[slot] = None,
-            "hex" => {
-                if let Some(p) = parse(v) {
-                    l.current.colors[slot] = Some(p)
+            "hex" | "recent" => {
+                let value = if cmd == "recent" { l.recent.get(idx).copied() } else { parse(v) };
+                if let Some(p) = value {
+                    l.current.set_color(slot, p);
                 } else {
-                    msg = "Введите #RRGGBB или #RRGGBBAA"
+                    msg = "Введите цвет, например #8580FF или #8580FF80"
                 }
             }
-            "channel" if idx < 7 => {
-                ch[idx] = v
-                    .parse::<i32>()
-                    .unwrap_or(0)
-                    .clamp(0, [255, 255, 255, 255, 359, 100, 100][idx]);
-                let p = color(ch, idx >= 4);
-                l.current.colors[slot] = Some(p);
-                let c = channels(p);
-                if idx >= 4 {
-                    ch[..3].copy_from_slice(&c[..3]);
+            "wheel" | "channel" if cmd == "wheel" || idx < 7 => {
+                let value = v.parse::<i32>().unwrap_or(0);
+                if cmd == "wheel" {
+                    ch[4] = n.rem_euclid(360);
+                    ch[5] = value.clamp(0, 100);
                 } else {
-                    ch = c
+                    ch[idx] = value.clamp(0, [255, 255, 255, 255, 359, 100, 100][idx]);
+                }
+                let hsv = cmd == "wheel" || idx >= 4;
+                let p = color(ch, hsv);
+                l.current.set_color(slot, p);
+                if hsv {
+                    ch[..3].copy_from_slice(&channels(p)[..3]);
+                } else if idx < 3 {
+                    ch = channels(p);
                 }
                 keep = true;
             }
             "remember" => {
-                if let Some(p) = parse(&t.get_hex()) {
-                    l.recent.retain(|x| *x != p);
-                    l.recent.insert(0, p);
-                    l.recent.truncate(8);
-                }
+                let p = t.get_sample().as_argb_encoded();
+                l.recent.retain(|x| *x != p);
+                l.recent.insert(0, p);
+                l.recent.truncate(8);
+                keep = true;
             }
             "level" if idx < LIMITS.len() => {
                 let (a, b) = LIMITS[idx];
@@ -401,15 +411,19 @@ pub(super) fn bind(ui: &AppWindow, system_light: fn() -> bool) {
         } else {
             ch = c
         }
-        if cmd == "photo" || before != (l.current.photo.clone(), l.current.levels[13]) {
+        if cmd == "photo" || before.0 != l.current.photo {
+            timer.stop();
+            wallpaper::load(&ui, l.current.photo.clone(), l.current.levels[13]);
+        } else if before.1 != l.current.levels[13] && !l.current.photo.is_empty() {
             let w = ui.as_weak();
-            let s = l.current.clone();
+            let file = l.current.photo.clone();
+            let blur = l.current.levels[13];
             timer.start(
                 slint::TimerMode::SingleShot,
                 std::time::Duration::from_millis(180),
                 move || {
                     if let Some(u) = w.upgrade() {
-                        photo(&u, &s)
+                        wallpaper::load(&u, file.clone(), blur)
                     }
                 },
             );
@@ -433,6 +447,18 @@ mod tests {
         assert_eq!(parse("#xyz"), None);
         assert_eq!(color(channels(0xffff0000), true), 0xffff0000);
     }
+    #[test]
+    fn wheel_preserves_opacity_and_manual_accent_overrides_cover() {
+        assert_eq!(color([0, 0, 0, 128, 120, 100, 100], true), 0x8000ff00);
+        assert_eq!(color([0, 0, 0, 128, 240, 0, 100], true), 0x80ffffff);
+        let mut s = Style::default();
+        s.levels[12] = 1;
+        s.set_color(1, 0xff2288aa);
+        assert_eq!(s.levels[12], 1);
+        s.set_color(0, 0xff2288aa);
+        assert_eq!(s.levels[12], 0);
+    }
+
     #[test]
     fn rejects_invalid() {
         let mut s = Style::default();

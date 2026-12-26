@@ -71,7 +71,7 @@ component Toggle inherits Rectangle {
     width: 32px;
     height: 20px;
     border-radius: 10px;
-    background: on ? #ffee00 : Theme.dark ? #ffffff1f : #00000012;
+    background: on ? Theme.accent : Theme.dark ? #ffffff1f : #00000012;
     Rectangle {
         x: on ? 14px : 2px;
         y: 2px;
@@ -449,7 +449,30 @@ component DonateCard inherits Rectangle {
     }
 }
 
+component SettingsGroup inherits VerticalLayout {
+    in property <string> title;
+    spacing: 16px;
+    HorizontalLayout {
+        spacing: 14px;
+        height: 26px;
+        Text {
+            text: root.title;
+            font-size: 18px;
+            font-weight: 700;
+            color: Theme.focus;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            Rectangle { height: 1px; background: Theme.controls-color-secondary-default-hovered; }
+        }
+    }
+    @children
+}
+
 export component SettingsPage inherits Rectangle {
+    // У текстовых пунктов нет собственных подложек, приглушаем пёстрый фон под списком.
+    background: Theme.photo.width > 0 && Theme.glass ? Theme.surface.with-alpha(0.5) : transparent;
     flick := Flickable {
         mouse-drag-pan-enabled: false;
         content-height: list.y + list.preferred-height + 40px;
@@ -472,70 +495,95 @@ export component SettingsPage inherits Rectangle {
         }
         list := VerticalLayout {
             x: 24px;
-            y: 116px;
-            width: 482px;
-            spacing: 36px;
+            y: 76px;
+            width: min(536px, root.width - 48px);
+            spacing: 28px;
             alignment: start;
-            SettingItem { title: T.t("Оформление"); desc: "Liquid Glass"; clicked => {Theme.action("open","",0);} }
-            if App.donate-shown: DonateCard {
-                clicked => { App.setting("donate"); }
-                close => { App.setting("donate-hide"); }
-            }
-            SettingItem { title: T.t("Очистить память"); clicked => { App.setting("clear"); } }
-            SettingItem { title: T.t("Горячие клавиши"); clicked => { App.shortcuts-open = true; } }
             VerticalLayout {
                 spacing: 16px;
-                Label {
-                    text: T.t("Разделы боковой панели");
-                    font-size: 16px;
-                    font-weight: 700;
-                    color: Theme.controls-color-primary-text-enabled-variant;
+                SettingItem {
+                    title: T.t("Оформление");
+                    desc: T.t("Темы, фон и GIF, цвета, прозрачность и размер текста");
+                    clicked => { Theme.action("open", "", 0); }
                 }
-                SettingItem { title: T.t("Для вас и Тренды"); toggle: true; on: !App.hide-nav-trends; clicked => { App.setting("nav-trends"); } }
-                SettingItem { title: T.t("Концерты"); toggle: true; on: !App.hide-nav-concerts; clicked => { App.setting("nav-concerts"); } }
-                SettingItem { title: T.t("Книги и подкасты"); toggle: true; on: !App.hide-nav-nonmusic; clicked => { App.setting("nav-nonmusic"); } }
+                SettingItem { title: T.t("Горячие клавиши"); clicked => { App.shortcuts-open = true; } }
             }
-            SettingItem {
-                title: T.t("Эквалайзер");
-                desc: App.eq-on ? T.t("Включен") : T.t("Выключен");
-                clicked => { App.eq-open = true; }
-            }
-            VerticalLayout {
-                spacing: 16px;
-                Label {
-                    height: 24px;
-                    text: T.t("Режим работы");
-                    vertical-alignment: center;
-                    font-size: 16px;
-                    font-weight: 700;
-                    color: Theme.controls-color-primary-text-enabled-variant;
+            SettingsGroup {
+                title: T.t("Звук и воспроизведение");
+                SettingItem {
+                    title: T.t("Качество звука и эквалайзер");
+                    desc: App.eq-on ? T.t("Эквалайзер включён") : T.t("Эквалайзер выключен");
+                    clicked => { App.eq-open = true; }
                 }
+                SettingItem {
+                    title: T.t("Точная регулировка громкости");
+                    desc: T.t("На низкой громкости шаг регулировки будет меньше");
+                    toggle: true;
+                    on: App.log-volume;
+                    clicked => { App.setting("log-volume"); }
+                }
+                VerticalLayout {
+                    spacing: 8px;
+                    SettingItem {
+                        title: T.t("Плавный переход между треками");
+                        desc: T.t("Конец трека затихает, а следующий звучит поверх него");
+                        toggle: true;
+                        on: App.crossfade;
+                        clicked => { App.setting("crossfade"); }
+                    }
+                    if App.crossfade: SecondsSlider {
+                        value: App.crossfade-secs;
+                        changed(v) => { App.setting("crossfade:" + v); }
+                    }
+                }
+            }
+            SettingsGroup {
+                title: T.t("Скачивание");
+                SettingItem {
+                    title: T.t("Папка для скачивания");
+                    desc: App.download-dir;
+                    clicked => { App.setting("download-dir"); }
+                }
+                SettingItem {
+                    title: T.t("Скачивать без потери качества");
+                    desc: T.t("Если доступен FLAC, скачается он. Остальные треки сохранятся в MP3");
+                    toggle: true;
+                    on: App.download-flac;
+                    clicked => { App.setting("download-flac"); }
+                }
+            }
+            SettingsGroup {
+                title: T.t("Режим работы");
                 ModeOption {
                     title: T.t("Плавный");
-                    desc: T.t("Все анимации интерфейса");
+                    desc: T.t("Воспроизводить GIF и показывать анимации, если они включены");
                     selected: App.smooth;
                     clicked => { App.setting("mode:smooth"); }
                 }
                 ModeOption {
                     title: T.t("Лёгкий");
-                    desc: T.t("Без анимаций, меньше памяти");
+                    desc: T.t("Без анимаций и движения GIF, расходует меньше памяти");
                     selected: !App.smooth;
                     clicked => { App.setting("mode:lite"); }
                 }
-            }
-            VerticalLayout {
-                spacing: 16px;
-                Label {
-                    height: 24px;
-                    text: T.t("Интерфейс");
-                    vertical-alignment: center;
-                    font-size: 16px;
-                    font-weight: 700;
-                    color: Theme.controls-color-primary-text-enabled-variant;
+                SettingItem {
+                    title: T.t("Анимация «Моей волны»");
+                    desc: T.t("Фон движется в такт музыке. Увеличивает нагрузку на процессор");
+                    toggle: true;
+                    on: App.wave-motion;
+                    clicked => { App.setting("wave-motion"); }
                 }
+                SettingItem {
+                    title: T.t("Освободить память");
+                    desc: T.t("Выгрузить обложки из памяти. Скачанные треки останутся на месте");
+                    clicked => { App.setting("clear"); }
+                }
+            }
+            SettingsGroup {
+                title: T.t("Интерфейс");
                 ModeOption {
                     title: T.t("Современный");
-                    desc: T.t("Как в приложении для компьютера");
+                    desc: T.t("С выбором темы, цветов и фона");
                     selected: !App.classic;
                     clicked => { App.setting("skin:modern"); }
                 }
@@ -547,125 +595,107 @@ export component SettingsPage inherits Rectangle {
                 }
                 SettingItem {
                     title: T.t("Системная рамка окна");
-                    desc: T.t("Оформление окна как в системе");
+                    desc: T.t("Использовать стандартный заголовок и кнопки окна");
                     toggle: true;
                     on: App.system-frame;
                     clicked => { App.setting("system-frame"); }
                 }
             }
-            SettingItem {
-                title: T.t("Движение волны");
-                desc: T.t("Пятно «Моей волны» откликается на музыку. Нагружает процессор");
-                toggle: true;
-                on: App.wave-motion;
-                clicked => { App.setting("wave-motion"); }
+            SettingsGroup {
+                title: T.t("Разделы боковой панели");
+                SettingItem { title: T.t("Для вас и Тренды"); toggle: true; on: !App.hide-nav-trends; clicked => { App.setting("nav-trends"); } }
+                SettingItem { title: T.t("Концерты"); toggle: true; on: !App.hide-nav-concerts; clicked => { App.setting("nav-concerts"); } }
+                SettingItem { title: T.t("Книги и подкасты"); toggle: true; on: !App.hide-nav-nonmusic; clicked => { App.setting("nav-nonmusic"); } }
             }
-            SettingItem {
-                title: T.t("Логарифмическая громкость");
-                desc: T.t("Громкость меняется ровнее на слух, тихие уровни настраиваются точнее");
-                toggle: true;
-                on: App.log-volume;
-                clicked => { App.setting("log-volume"); }
-            }
-            VerticalLayout {
-                spacing: 8px;
+            SettingsGroup {
+                title: T.t("Рекомендации");
                 SettingItem {
-                    title: T.t("Плавный переход между треками");
-                    desc: T.t("Конец трека затихает, а следующий звучит поверх него");
+                    title: T.t("Меньше ИИ");
+                    desc: T.t("В рекомендациях будет реже встречаться музыка, созданная с помощью ИИ");
                     toggle: true;
-                    on: App.crossfade;
-                    clicked => { App.setting("crossfade"); }
+                    on: App.less-ai;
+                    clicked => { App.setting("less-ai"); }
                 }
-                if App.crossfade: SecondsSlider {
-                    value: App.crossfade-secs;
-                    changed(v) => { App.setting("crossfade:" + v); }
+                if App.hidden-blocks != "": SettingItem {
+                    title: T.t("Вернуть скрытые блоки");
+                    desc: App.hidden-blocks;
+                    clicked => { App.setting("hidden-blocks"); }
                 }
             }
-            SettingItem {
-                title: T.t("Папка для скачивания");
-                desc: App.download-dir;
-                clicked => { App.setting("download-dir"); }
-            }
-            SettingItem {
-                title: T.t("Скачивать в FLAC");
-                desc: T.t("Без потерь, если у трека есть такая версия. Если нет, скачается MP3");
-                toggle: true;
-                on: App.download-flac;
-                clicked => { App.setting("download-flac"); }
-            }
-            if App.hidden-blocks != "": SettingItem {
-                title: T.t("Вернуть скрытые блоки");
-                desc: App.hidden-blocks;
-                clicked => { App.setting("hidden-blocks"); }
-            }
-            SettingItem {
-                title: T.t("Меньше ИИ");
-                desc: T.t("В рекомендациях будет реже встречаться музыка, созданная с помощью ИИ");
-                toggle: true;
-                on: App.less-ai;
-                clicked => { App.setting("less-ai"); }
-            }
-            VerticalLayout {
-                spacing: 8px;
+            SettingsGroup {
+                title: T.t("Запуск и статус");
                 SettingItem {
-                    title: T.t("Статус в Discord");
-                    desc: App.discord-on && App.discord-status != "" ? App.discord-status : T.t("Показывать в профиле Discord, что вы слушаете");
+                    title: App.linux ? T.t("Запускать вместе с системой") : T.t("Запускать вместе с Windows");
+                    desc: App.linux ? T.t("Приложение откроется при входе в систему") : T.t("Приложение откроется в трее, без окна");
                     toggle: true;
-                    on: App.discord-on;
-                    clicked => { App.setting("discord"); }
+                    on: App.autostart;
+                    clicked => { App.setting("autostart"); }
                 }
-                // Частая причина «у меня видно, у друзей нет» — выключенная настройка Discord,
-                // а не приложение: подсказываем, где её включить.
-                if App.discord-on: Label {
-                    text: T.t("Если статус не видят другие, включите «Делиться активностью» в настройках Discord");
-                    wrap: word-wrap;
-                    font-size: 12px;
-                    font-weight: 500;
-                    color: Theme.controls-color-primary-text-enabled;
+                VerticalLayout {
+                    spacing: 8px;
+                    SettingItem {
+                        title: T.t("Статус в Discord");
+                        desc: App.discord-on && App.discord-status != "" ? App.discord-status : T.t("Показывать в профиле Discord, что вы слушаете");
+                        toggle: true;
+                        on: App.discord-on;
+                        clicked => { App.setting("discord"); }
+                    }
+                    // Частая причина «у меня видно, у друзей нет» — выключенная настройка Discord,
+                    // а не приложение: подсказываем, где её включить.
+                    if App.discord-on: Label {
+                        text: T.t("Если статус не видят другие, включите «Делиться активностью» в настройках Discord");
+                        wrap: word-wrap;
+                        font-size: 12px;
+                        font-weight: 500;
+                        color: Theme.controls-color-primary-text-enabled;
+                    }
                 }
             }
-            SettingItem {
-                title: App.linux ? T.t("Запускать вместе с системой") : T.t("Запускать вместе с Windows");
-                desc: App.linux ? T.t("Приложение откроется при входе в систему") : T.t("Приложение откроется в трее, без окна");
-                toggle: true;
-                on: App.autostart;
-                clicked => { App.setting("autostart"); }
+            SettingsGroup {
+                title: T.t("Обновления");
+                SettingItem {
+                    title: T.t("Автоматически проверять обновления");
+                    desc: T.t("Искать новую версию каждые 30 минут");
+                    toggle: true;
+                    on: App.check-updates;
+                    clicked => { App.setting("check-updates"); }
+                }
+                if App.update-install-supported: SettingItem {
+                    title: T.t("Только уведомлять об обновлениях");
+                    desc: T.t("Открывать страницу релиза для ручной установки");
+                    toggle: true;
+                    on: App.update-notify-only;
+                    clicked => { App.setting("update-notify-only"); }
+                }
+                // Пункт трея оригинала (`desktop.check-for-updates`) с итогом проверки: иначе ошибку
+                // GitHub видно только в журнале (#128).
+                SettingItem {
+                    title: T.t("Проверить обновления сейчас");
+                    desc: App.update-status;
+                    clicked => { App.setting("update-check"); }
+                }
+                if App.update-failed: SettingItem {
+                    title: T.t("Открыть страницу релизов");
+                    desc: T.t("Скачать новую версию вручную");
+                    clicked => { App.setting("releases"); }
+                }
             }
-            SettingItem {
-                title: T.t("Проверять обновления");
-                desc: T.t("Раз в полчаса спрашивать GitHub, нет ли новой версии");
-                toggle: true;
-                on: App.check-updates;
-                clicked => { App.setting("check-updates"); }
+            SettingsGroup {
+                title: T.t("Приложение и аккаунт");
+                SettingItem {
+                    title: T.t("О приложении");
+                    desc: App.app-name + " · " + T.t("Версия ") + App.version;
+                    clicked => { App.about-open = true; }
+                }
+                SettingItem {
+                    title: T.t("Выйти из аккаунта");
+                    desc: App.login;
+                    clicked => { App.setting("logout"); }
+                }
             }
-            if App.update-install-supported: SettingItem {
-                title: T.t("Только уведомлять об обновлениях");
-                desc: T.t("Открывать страницу релиза для ручной установки");
-                toggle: true;
-                on: App.update-notify-only;
-                clicked => { App.setting("update-notify-only"); }
-            }
-            // Пункт трея оригинала (`desktop.check-for-updates`) с итогом проверки: иначе ошибку
-            // GitHub видно только в журнале (#128).
-            SettingItem {
-                title: T.t("Проверить обновления");
-                desc: App.update-status;
-                clicked => { App.setting("update-check"); }
-            }
-            if App.update-failed: SettingItem {
-                title: T.t("Открыть страницу релизов");
-                desc: T.t("Скачать новую версию вручную");
-                clicked => { App.setting("releases"); }
-            }
-            SettingItem {
-                title: T.t("Выйти из аккаунта");
-                desc: App.login;
-                clicked => { App.setting("logout"); }
-            }
-            SettingItem {
-                title: T.t("О приложении");
-                desc: App.app-name + " · " + T.t("Версия ") + App.version;
-                clicked => { App.about-open = true; }
+            if App.donate-shown: DonateCard {
+                clicked => { App.setting("donate"); }
+                close => { App.setting("donate-hide"); }
             }
         }
     }

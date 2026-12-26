@@ -96,8 +96,16 @@ fn dialog(cmd: &str, args: &[&str]) -> Option<Option<String>> {
 }
 
 pub fn pick_image(_: &slint::Window, title: &str) -> Option<String> {
-    dialog("zenity", &["--file-selection", "--title", title, "--file-filter", "*.jpg *.jpeg *.png"])
-        .or_else(|| dialog("kdialog", &["--title", title, "--getopenfilename", ".", "*.jpg *.jpeg *.png"]))
+    choose_image(title, "*.jpg *.jpeg *.png")
+}
+
+pub fn pick_wallpaper(_: &slint::Window) -> Option<String> {
+    choose_image("Выбрать фон LUMA", "*.jpg *.jpeg *.png *.webp *.gif *.JPG *.JPEG *.PNG *.WEBP *.GIF")
+}
+
+fn choose_image(title: &str, masks: &str) -> Option<String> {
+    dialog("zenity", &["--file-selection", "--title", title, "--file-filter", masks])
+        .or_else(|| dialog("kdialog", &["--title", title, "--getopenfilename", ".", masks]))
         .flatten()
 }
 

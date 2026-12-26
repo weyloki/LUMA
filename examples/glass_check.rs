@@ -8,6 +8,15 @@ mod icons;
 mod sprites;
 use slint::{ComponentHandle, Timer, TimerMode};
 use yamusic_core::{config, data::assets::Source};
+
+fn click(ui: &AppWindow, x: f32, y: f32) {
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let position = slint::LogicalPosition::new(x, y);
+    let button = PointerEventButton::Left;
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     let dir = std::path::PathBuf::from("target/glass-qa");
     std::fs::create_dir_all(&dir).unwrap();
@@ -23,6 +32,7 @@ fn main() -> Result<(), slint::PlatformError> {
         icons::set_icons(&ui, &s);
     }
     let app = ui.global::<App>();
+    ui.global::<T>().set_lang("ru".into());
     app.set_app_name("LUMA · UI check".into());
     app.set_smooth(false);
     app.set_page(Page::Trends);
@@ -32,6 +42,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let weak = ui.as_weak();
     let timer = Timer::default();
     let i = std::cell::Cell::new(0usize);
+    let mut paused_frame = slint::Image::default();
     timer.start(TimerMode::Repeated, std::time::Duration::from_millis(670), move || {
         let u = weak.unwrap();
         let t = u.global::<Theme>();
@@ -66,8 +77,44 @@ fn main() -> Result<(), slint::PlatformError> {
             }
             2 => {
                 save("editor");
-                t.invoke_action("photo".into(), "docs/logo.png".into(), 0);
+                click(&u, 695., 98.);
+                t.invoke_action("photo".into(), "docs/live.gif".into(), 0);
+            }
+            3 => {
+                assert!(t.get_frame_ms() > 0 && !t.get_photo_loading());
+                paused_frame = t.get_photo();
+                save("background");
+            }
+            4 => {
+                assert_eq!(t.get_photo(), paused_frame);
+                a.set_smooth(true);
+            }
+            5 => {
+                assert_ne!(t.get_photo(), paused_frame);
+                save("animated");
+                click(&u, 789., 98.);
+            }
+            6 => {
+                save("colors");
                 t.invoke_action("slot".into(), "".into(), 0);
+                t.invoke_action("hex".into(), "#FFFFFF80".into(), 0);
+                click(&u, 725., 308.);
+                let sample = t.get_sample();
+                assert!(sample.red() > 245 && sample.green() < 100 && sample.blue() < 100);
+                assert_eq!(sample.alpha(), 128);
+                t.invoke_action("remember".into(), "".into(), 0);
+                click(&u, 849., 145.);
+            }
+            7 => {
+                save("color-slots");
+                click(&u, 882., 98.);
+                t.invoke_action("photo".into(), "docs/logo.png".into(), 0);
+            }
+            8 => {
+                save("effects");
+                a.set_smooth(false);
+                assert_eq!(t.get_frame_ms(), 0);
+                assert!(!t.get_photo_loading() && !t.get_photo_error());
                 t.invoke_action("hex".into(), "#AB91FA".into(), 0);
                 assert_eq!(t.get_hex().as_str(), "#AB91FAFF");
                 t.invoke_action("save".into(), "QA".into(), 0);
@@ -75,27 +122,28 @@ fn main() -> Result<(), slint::PlatformError> {
                 t.set_base_dark(true);
                 a.set_page(Page::Wave);
             }
-            3 => {
+            9 => {
+                assert!(!t.get_editing());
                 save("wave");
                 a.set_page(Page::Settings);
             }
-            4 => {
+            10 => {
                 save("settings");
                 a.set_mini(true);
                 u.window().set_size(slint::LogicalSize::new(360., 98.));
             }
-            5 => {
+            11 => {
                 save("mini");
                 a.set_mini(false);
                 a.set_logged_out(true);
                 u.window().set_size(slint::LogicalSize::new(1050., 700.));
             }
-            6 => {
+            12 => {
                 save("login");
                 a.set_logged_out(false);
                 a.set_fullscreen(true);
             }
-            7 => {
+            13 => {
                 save("fullscreen");
                 let reloaded = AppWindow::new().unwrap();
                 glass::bind(&reloaded, || true);

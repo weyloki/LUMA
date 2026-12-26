@@ -5,12 +5,18 @@ export global Theme {
     in-out property <[bool]> custom;
     in-out property <[int]> levels;
     in-out property <[string]> saved;
-    in-out property <[string]> recent;
+    in-out property <[color]> recent;
     in-out property <string> status;
     in-out property <[int]> channels;
     in-out property <string> hex;
+    in property <image> wheel;
+    in property <color> sample;
     in-out property <string> wallpaper;
     in-out property <image> photo;
+    in property <bool> photo-loading;
+    in property <bool> photo-error;
+    in property <int> frame-ms;
+    callback next-frame();
     in-out property <bool> editing;
     in-out property <int> slot;
     in-out property <int> preview: -1;
@@ -37,8 +43,11 @@ export global Theme {
     out property <color> canvas: custom[1] ? paints[1] : dark ? #191b27 : #f1f1fa;
     out property <color> side: custom[2] ? paints[2] : dark ? #303342 : #ffffff;
     out property <color> deck: custom[3] ? paints[3] : dark ? #383b50 : #ffffff;
-    out property <color> ink: custom[4] ? paints[4] : dark ? #f5f5fc : #181b31;
-    out property <color> muted: custom[5] ? paints[5] : dark ? #b5b7cb : #62677e;
+    // Подписи самого редактора остаются читаемыми даже при прозрачном тексте темы.
+    out property <color> popup-ink: dark ? #f5f5fc : #181b31;
+    out property <color> popup-muted: dark ? #b5b7cb : #62677e;
+    out property <color> ink: custom[4] ? paints[4] : popup-ink;
+    out property <color> muted: custom[5] ? paints[5] : popup-muted;
     out property <color> glyph: custom[6] ? paints[6] : muted;
     out property <color> edge: custom[7] ? paints[7] : dark ? #ffffff32 : #ffffffdd;
     out property <color> active: custom[8] ? paints[8] : accent.with-alpha(0.19);

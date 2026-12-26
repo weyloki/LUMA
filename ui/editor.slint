@@ -1,17 +1,27 @@
 import { Theme } from "theme.slint";
 import { App } from "state.slint";
+import { ScrollBar } from "widgets.slint";
 
 component Caption inherits Text {
-    color: Theme.ink;
-    font-size: 14px;
-    font-weight: 600;
+    color: Theme.popup-ink;
+    font-size: 15px;
+    font-weight: 650;
     vertical-alignment: center;
     overflow: elide;
     height: 26px;
 }
+
+component Hint inherits Text {
+    color: Theme.popup-muted;
+    font-size: 13px;
+    wrap: word-wrap;
+}
+
 component Chip inherits Rectangle {
     in property <string> label;
     in property <bool> selected;
+    in property <color> dot;
+    in property <bool> has-dot: dot.alpha > 0;
     callback clicked;
     height: 34px;
     horizontal-stretch: 1;
@@ -22,9 +32,19 @@ component Chip inherits Rectangle {
     animate background { duration: App.motion ? Theme.duration-transition : 0ms; }
     transform-scale: hit.pressed && App.motion ? 0.97 : 1;
     animate transform-scale { duration: App.motion ? 90ms : 0ms; }
-    Text { width: parent.width - 8px; horizontal-alignment: center; overflow: elide; text: root.label; color: Theme.ink; font-size: 13px; font-weight: 500; }
-    hit := TouchArea { mouse-cursor: pointer; clicked => {root.clicked();} }
+    if has-dot: Rectangle {
+        x: 10px; width: 14px; height: 14px; border-radius: 7px;
+        background: root.dot; border-width: 1px; border-color: #88888850;
+    }
+    Text {
+        x: root.has-dot ? 32px : 4px; width: parent.width - self.x - 4px;
+        horizontal-alignment: root.has-dot ? left : center;
+        overflow: elide; text: root.label; color: Theme.popup-ink;
+        font-size: 13px; font-weight: root.selected ? 650 : 500;
+    }
+    hit := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
+
 component Field inherits Rectangle {
     in-out property <string> value <=> field.text;
     in property <string> hint;
@@ -34,166 +54,379 @@ component Field inherits Rectangle {
     border-width: 1px;
     border-color: field.has-focus ? Theme.accent : Theme.edge;
     background: Theme.controls-color-secondary-default-enabled;
-    if value == "": Text { x: 10px; text: root.hint; color: Theme.muted; font-size: 13px; }
-    field := TextInput { x: 10px; width: parent.width - 20px; color: Theme.ink; font-size: 14px; single-line: true; vertical-alignment: center; accepted => {root.submit();} }
+    if value == "": Text { x: 10px; text: root.hint; color: Theme.popup-muted; font-size: 13px; }
+    field := TextInput {
+        x: 10px; width: parent.width - 20px; color: Theme.popup-ink; font-size: 14px;
+        single-line: true; vertical-alignment: center; accepted => { root.submit(); }
+    }
 }
+
 component Adjust inherits Rectangle {
     in property <string> label;
     in property <int> idx;
     in property <bool> channel;
     in property <int> lo;
     in property <int> hi: 100;
+    in property <string> unit: "%";
     property <int> val: channel ? Theme.channels[idx] : Theme.levels[idx];
-    height: 32px;
-    Text { x: 0; text: root.label; color: Theme.ink; font-size: 13px; }
+    height: 30px;
+    Text { x: 0; text: root.label; color: Theme.popup-ink; font-size: 13px; }
     rail := Rectangle {
-        x: 157px; width: parent.width - self.x - 40px; height: 5px;
+        x: 149px; width: parent.width - self.x - 55px; height: 5px;
         background: Theme.controls-color-secondary-default-hovered; border-radius: 3px;
-        fill := Rectangle {x: 0; width: parent.width * (root.val - root.lo) / (root.hi - root.lo); background: Theme.accent; border-radius: 3px;}
-        Rectangle {x: fill.width - 7px; width: 14px; height: 14px; border-radius: 7px; background: white; border-width: 2px; border-color: Theme.accent;}
+        fill := Rectangle {
+            x: 0; width: parent.width * (root.val - root.lo) / (root.hi - root.lo);
+            background: Theme.accent; border-radius: 3px;
+        }
+        Rectangle {
+            x: fill.width - 7px; width: 14px; height: 14px; border-radius: 7px;
+            background: white; border-width: 2px; border-color: Theme.accent;
+        }
         TouchArea {
-            height: 30px;
-            function update(){Theme.action(root.channel ? "channel" : "level", "" + round(root.lo + (root.hi - root.lo) * self.mouse-x / self.width),root.idx);}
-            pointer-event(e) => {if e.kind == PointerEventKind.down {self.update();}}
-            moved => {if self.pressed {self.update();}}
+            height: 30px; mouse-cursor: pointer;
+            function update() {
+                let v = round(root.lo + (root.hi - root.lo) * clamp(self.mouse-x / self.width, 0, 1));
+                if v != root.val {
+                    Theme.action(root.channel ? "channel" : "level", "" + v, root.idx);
+                }
+            }
+            pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { self.update(); } }
+            moved => { if self.pressed { self.update(); } }
         }
     }
-    Text { x: parent.width - 32px; text: "" + root.val; color: Theme.muted; font-size: 12px; }
+    Text {
+        x: parent.width - 48px; width: 48px; horizontal-alignment: right;
+        text: (root.channel && root.idx == 3 ? round(root.val * 100 / 255)
+            : !root.channel && root.idx == 5 ? root.val / 2 : root.val) + root.unit;
+        color: Theme.popup-muted; font-size: 12px;
+    }
 }
-component Switch inherits Chip {
+
+component Switch inherits Rectangle {
+    in property <string> label;
     in property <int> idx;
-    selected: Theme.levels[idx] == 1;
-    clicked => {Theme.action("level",self.selected ? "0" : "1",idx);}
+    property <bool> on: Theme.levels[idx] == 1;
+    height: 32px;
+    Text { x: 0; text: root.label; color: Theme.popup-ink; font-size: 14px; }
+    Rectangle {
+        x: parent.width - 34px; width: 34px; height: 20px; border-radius: 10px;
+        background: root.on ? Theme.accent : Theme.popup-muted.with-alpha(0.36);
+        Rectangle {
+            x: root.on ? 16px : 2px; width: 16px; height: 16px; border-radius: 8px;
+            background: white;
+            animate x { duration: App.motion ? 120ms : 0ms; }
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Theme.action("level", root.on ? "0" : "1", root.idx); }
+    }
 }
-export component ThemeEditor inherits Rectangle {
-    property <bool> advanced;
+
+component Swatch inherits Rectangle {
+    callback clicked;
+    height: 30px;
+    horizontal-stretch: 1;
+    border-radius: 10px;
+    border-width: hit.has-hover ? 2px : 1px;
+    border-color: hit.has-hover ? Theme.popup-ink : #88888840;
+    hit := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component ColorWheel inherits Rectangle {
+    width: 180px; height: 180px;
+    property <angle> hue: Theme.channels[4] * 1deg;
+    property <length> distance: Theme.channels[5] * self.width / 200;
+    Image { source: Theme.wheel; width: parent.width; height: parent.height; }
+    Rectangle {
+        width: 16px; height: 16px; border-radius: 8px;
+        x: (parent.width - self.width) / 2 + root.distance * cos(root.hue);
+        y: (parent.height - self.height) / 2 + root.distance * sin(root.hue);
+        background: Theme.sample.with-alpha(1);
+        border-width: 2px; border-color: white;
+        drop-shadow-color: #000000a0; drop-shadow-blur: 4px;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        function update(drag: bool) {
+            let dx = self.mouse-x * 2 / self.width - 1;
+            let dy = self.mouse-y * 2 / self.height - 1;
+            let radius = sqrt(dx * dx + dy * dy);
+            if drag || radius <= 1.08 {
+                Theme.action("wheel", "" + round(min(1, radius) * 100), round(atan2(dy, dx) / 1deg));
+            }
+        }
+        pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { self.update(false); } }
+        moved => { if self.pressed { self.update(true); } }
+    }
+}
+
+component ColorPage inherits VerticalLayout {
+    property <bool> choose;
+    property <bool> details;
     property <bool> hsv;
+    property <[string]> names-luma: ["Акцент", "Фон окна", "Меню", "Плеер", "Текст", "Подписи", "Значки", "Границы", "Выделение", "Прогресс", "Волна"];
+    property <[color]> samples: [Theme.accent, Theme.canvas, Theme.side, Theme.deck, Theme.ink, Theme.muted, Theme.glyph, Theme.edge, Theme.active, Theme.progress, Theme.ribbon];
+    spacing: 9px;
+    HorizontalLayout {
+        spacing: 8px;
+        Caption { text: "Цвет элемента"; width: 136px; }
+        Chip {
+            label: root.names-luma[Theme.slot]; dot: root.samples[Theme.slot]; has-dot: true;
+            selected: root.choose;
+            Path {
+                x: parent.width - 26px; width: 12px; height: 8px;
+                commands: "M 1 1 L 6 6 L 11 1"; stroke: Theme.popup-ink; stroke-width: 1.5px;
+                viewbox-width: 12; viewbox-height: 8;
+                transform-rotation: root.choose ? 180deg : 0deg;
+            }
+            clicked => { root.choose = !root.choose; }
+        }
+    }
+    if choose: VerticalLayout {
+        spacing: 5px;
+        for row in [0,1,2,3]: HorizontalLayout {
+            spacing: 5px;
+            for col in (row == 3 ? [0,1] : [0,1,2]): Chip {
+                property <int> id: row * 3 + col;
+                label: root.names-luma[id]; dot: root.samples[id]; has-dot: true;
+                selected: Theme.slot == id;
+                clicked => { Theme.action("slot", "", id); root.choose = false; }
+            }
+        }
+    }
+    if Theme.slot == 0: Switch { label: "Брать цвет с обложки трека"; idx: 12; }
+    HorizontalLayout {
+        padding-left: 8px; padding-top: 6px; padding-bottom: 6px; spacing: 24px;
+        ColorWheel {}
+        VerticalLayout {
+            spacing: 8px;
+            Rectangle {
+                height: 48px; border-radius: 12px; background: Theme.sample;
+                border-width: 1px; border-color: #88888850;
+            }
+            Chip { label: "Запомнить цвет"; clicked => { Theme.action("remember", "", 0); } }
+            Chip { label: "Сбросить цвет"; clicked => { Theme.action("clear", "", 0); } }
+            if Theme.can-pick: Chip {
+                label: Theme.picking ? "Наведите на цвет…" : "Пипетка · 2 с";
+                clicked => { Theme.action("pick", "", 0); }
+            }
+        }
+    }
+    Adjust { channel: true; idx: 6; label: "Яркость"; }
+    Adjust { channel: true; idx: 3; label: "Непрозрачность"; hi: 255; }
+    HorizontalLayout {
+        spacing: 6px;
+        for sw[i] in [#8580ff,#ada5ff,#549def,#21abbc,#e79957,#e96189,#f2f2fa,#191b27]: Swatch {
+            background: sw;
+            clicked => { Theme.action("hex", ["8580ff","ada5ff","549def","21abbc","e79957","e96189","f2f2fa","191b27"][i], 0); }
+        }
+    }
+    if Theme.recent.length > 0: VerticalLayout {
+        spacing: 5px;
+        Caption { text: "Сохранённые цвета"; }
+        HorizontalLayout {
+            alignment: start; spacing: 6px;
+            for item[i] in Theme.recent: Swatch {
+                width: 40px; background: item;
+                clicked => { Theme.action("recent", "", i); }
+            }
+        }
+    }
+    Chip {
+        label: details ? "Скрыть точную настройку" : "Точная настройка цвета";
+        selected: details; clicked => { details = !details; }
+    }
+    if details: VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 6px;
+            Field { width: 174px; value <=> Theme.hex; submit => { Theme.action("hex", self.value, 0); } }
+            Chip { label: "Применить HEX"; clicked => { Theme.action("hex", Theme.hex, 0); } }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            Chip { label: "RGB"; selected: !hsv; clicked => { hsv = false; } }
+            Chip { label: "HSV"; selected: hsv; clicked => { hsv = true; } }
+        }
+        for i in [0,1,2]: Adjust {
+            channel: true; idx: hsv ? i + 4 : i;
+            label: hsv ? ["Оттенок","Насыщенность","Яркость"][i] : ["Красный","Зелёный","Синий"][i];
+            hi: hsv ? (i == 0 ? 359 : 100) : 255;
+            unit: hsv ? (i == 0 ? "°" : "%") : "";
+        }
+    }
+}
+
+component ThemesPage inherits VerticalLayout {
+    property <bool> share;
+    spacing: 9px;
+    Caption { text: "Режим оформления"; }
+    HorizontalLayout {
+        spacing: 6px;
+        for mode[i] in ["Светлый", "Тёмный", "Как в системе"]: Chip {
+            label: mode; selected: Theme.preview == i;
+            clicked => { Theme.action("mode", "", i); }
+        }
+    }
+    Caption { text: "Готовые темы LUMA"; }
+    for row in [0,1,2,3]: HorizontalLayout {
+        spacing: 6px;
+        for col in [0,1]: Chip {
+            property <int> id: row * 2 + col;
+            label: ["Pearl Glass", "Midnight Glass", "Arctic Blue", "Rose Quartz", "Graphite", "Pure Black", "Snow", "Transparent"][id];
+            dot: [#9992ff, #544d97, #5396ef, #d46799, #555761, #000000, #ffffff, #aeaaff][id];
+            clicked => { Theme.action("preset", "", id); }
+        }
+    }
+    Caption { text: "Мои темы"; }
+    HorizontalLayout {
+        spacing: 6px;
+        title := Field {
+            width: 215px; hint: "Название темы";
+            submit => { Theme.action("save", self.value, 0); }
+        }
+        Chip { label: "Сохранить тему"; clicked => { Theme.action("save", title.value, 0); } }
+    }
+    for name in Theme.saved: HorizontalLayout {
+        spacing: 5px;
+        Chip { width: 194px; label: name; clicked => { title.value = name; Theme.action("load", name, 0); } }
+        Chip { label: "Копия"; clicked => { Theme.action("load", name, 0); title.value = name + " 2"; Theme.action("save", title.value, 0); } }
+        Chip { label: "Удалить"; clicked => { Theme.action("delete", name, 0); } }
+    }
+    Chip {
+        label: share ? "Скрыть обмен темами" : "Импорт и экспорт тем";
+        selected: share; clicked => { share = !share; }
+    }
+    if share: VerticalLayout {
+        spacing: 6px;
+        Hint { text: "Для экспорта укажите новый файл. Картинку или GIF нужно передать отдельно."; }
+        file := Field { hint: "Полный путь к файлу .json"; }
+        HorizontalLayout {
+            spacing: 5px;
+            Chip { label: "Импорт JSON"; clicked => { Theme.action("import", file.value, 0); } }
+            Chip { label: "Экспорт JSON"; clicked => { Theme.action("export", file.value, 0); } }
+        }
+    }
+}
+
+component BackgroundPage inherits VerticalLayout {
+    property <bool> manual;
+    property <bool> has-file: Theme.wallpaper != "";
+    spacing: 10px;
+    Caption { text: "Фон окна"; }
+    Rectangle {
+        height: 124px; border-radius: 14px; clip: true;
+        background: @linear-gradient(128deg, Theme.accent.with-alpha(0.25), Theme.canvas 55%, Theme.ribbon.with-alpha(0.15));
+        if Theme.photo.width > 0: Image {
+            source: Theme.photo; width: parent.width; height: parent.height; image-fit: cover;
+        }
+        if Theme.photo.width > 0: Rectangle { background: #000.with-alpha(Theme.levels[14] / 100); }
+        if Theme.photo.width == 0: Text {
+            text: Theme.photo-loading ? "Загрузка…" : Theme.photo-error ? "Не удалось открыть файл" : "Выбрать картинку или GIF";
+            color: Theme.popup-ink; font-size: 15px; font-weight: 600;
+        }
+        TouchArea { mouse-cursor: pointer; clicked => { Theme.browse(); } }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        Chip { label: root.has-file ? "Заменить фон…" : "Выбрать файл…"; selected: true; clicked => { Theme.browse(); } }
+        if root.has-file: Chip { label: "Убрать фон"; clicked => { Theme.action("photo", "", 0); } }
+    }
+    Hint { text: "GIF, PNG, JPEG или WebP. Оставьте файл в выбранной папке, чтобы плеер мог его открыть."; }
+    if has-file && !Theme.photo-error: VerticalLayout {
+        spacing: 6px;
+        if Theme.frame-ms > 0 && !Theme.photo-loading && !App.motion: Hint {
+            text: App.smooth ? "GIF на паузе. Включите анимации во вкладке «Эффекты»." : "GIF на паузе. Выберите плавный режим в настройках.";
+        }
+        Adjust { label: "Размытие"; idx: 13; hi: 28; unit: " px"; }
+        Adjust { label: "Затемнение"; idx: 14; hi: 90; }
+        Hint { text: "Прозрачность панелей меняется в «Эффектах»."; }
+    }
+    Chip {
+        label: manual ? "Скрыть путь к файлу" : "Указать путь вручную";
+        selected: manual; clicked => { manual = !manual; }
+    }
+    if manual: VerticalLayout {
+        spacing: 6px;
+        file := Field { value: Theme.wallpaper; hint: "Полный путь к картинке или GIF"; submit => { Theme.action("photo", self.value, 0); } }
+        Chip { label: "Открыть файл"; clicked => { Theme.action("photo", file.value, 0); } }
+    }
+}
+
+component EffectsPage inherits VerticalLayout {
+    spacing: 8px;
+    Caption { text: "Текст и размеры"; }
+    Adjust { label: "Размер текста"; idx: 10; lo: 85; hi: 112; }
+    Adjust { label: "Скругление углов"; idx: 6; lo: 40; hi: 130; }
+    Adjust { label: "Толщина границ"; idx: 5; hi: 6; unit: " px"; }
+    Switch { label: "Узкая боковая панель"; idx: 11; }
+    Caption { text: "Прозрачность и свет"; }
+    Switch { label: "Эффект стекла"; idx: 8; }
+    if Theme.glass: VerticalLayout {
+        spacing: 5px;
+        Hint { text: "Чем выше прозрачность, тем лучше виден фон."; }
+        Adjust { label: "Основная область"; idx: 0; hi: 90; }
+        Adjust { label: "Боковая панель"; idx: 1; hi: 95; }
+        Adjust { label: "Плеер"; idx: 2; hi: 95; }
+        Adjust { label: "Блики"; idx: 3; }
+        Adjust { label: "Тени"; idx: 4; }
+    }
+    Caption { text: "Движение"; }
+    if !App.smooth: Hint { text: "В лёгком режиме анимации и GIF приостановлены."; }
+    Switch { label: "Анимации интерфейса и GIF"; idx: 9; }
+    if Theme.levels[9] > 0: Adjust { label: "Скорость переходов"; idx: 7; lo: 40; hi: 200; }
+    Switch { label: "Увеличивать обложки при наведении"; idx: 15; }
+}
+
+export component ThemeEditor inherits Rectangle {
+    property <int> tab;
     property <float> k: 0;
-    init => {k = 1;}
+    init => { k = 1; }
     animate k { duration: App.motion ? 250ms : 0ms; easing: ease-out; }
-    TouchArea { clicked => {Theme.action("cancel","",0);} }
+    TouchArea { clicked => { Theme.action("cancel", "", 0); } }
     Rectangle {
         x: parent.width - self.width - 14px + (1 - root.k) * 38px;
-        width: 408px;
-        height: parent.height - 48px;
+        width: 408px; height: parent.height - 48px;
         opacity: root.k;
         border-radius: 24px; border-width: 1px; border-color: Theme.edge;
         background: Theme.popup; drop-shadow-blur: 26px; drop-shadow-color: Theme.shadow;
         TouchArea {}
-        Text {x: 22px; y: 15px; text: "Оформление"; font-size: 22px; font-weight: 650; color: Theme.ink;}
-        Chip {x: 287px; y: 12px; width: 100px; label: "Сбросить"; clicked => {Theme.action("reset","",0);} }
+        Text { x: 20px; y: 15px; text: "Оформление"; font-size: 22px; font-weight: 650; color: Theme.popup-ink; }
+        Chip { x: 287px; y: 12px; width: 100px; label: "Сбросить"; clicked => { Theme.action("reset", "", 0); } }
+        HorizontalLayout {
+            x: 20px; y: 58px; width: 368px; height: 34px; spacing: 5px;
+            for name[i] in ["Темы", "Фон", "Цвета", "Эффекты"]: Chip {
+                label: name; selected: root.tab == i;
+                clicked => { root.tab = i; scroll.content-y = 0px; }
+            }
+        }
         scroll := Flickable {
-            y: 58px; height: parent.height - 148px; width: parent.width;
+            y: 104px; height: parent.height - self.y - 88px; width: parent.width;
             content-height: column.preferred-height + 12px;
             mouse-drag-pan-enabled: false;
             column := VerticalLayout {
-                x: 20px; y: 0; width: 368px; height: self.preferred-height; spacing: 8px;
-                HorizontalLayout { spacing: 5px;
-                    for mode[i] in ["Светлая","Тёмная","Системная"]: Chip {label: mode; selected: Theme.preview == i; clicked => {Theme.action("mode","",i);} }
-                }
-                HorizontalLayout {spacing: 6px;
-                    Chip {label: "Выбрать фон…"; clicked => {Theme.browse();}}
-                    Chip {label: "Убрать фон"; clicked => {Theme.action("photo","",0);}}
-                }
-                if Theme.photo.width > 0: Rectangle {height: 62px; border-radius: 12px; clip: true;
-                    Image {source: Theme.photo; width: parent.width; height: parent.height; image-fit: cover;}
-                }
-                Caption {text: "Коллекция LUMA";}
-                HorizontalLayout { spacing: 6px;
-                    Chip {label: "Pearl Glass"; clicked => {Theme.action("preset","",0);} Rectangle {x: 10px; width: 12px; height: 12px; border-radius: 6px; background: #9992ff;} }
-                    Chip {label: "Midnight Glass"; clicked => {Theme.action("preset","",1);} Rectangle {x: 10px; width: 12px; height: 12px; border-radius: 6px; background: #544d97;} }
-                }
-                HorizontalLayout { spacing: 6px;
-                    Chip {label: "Arctic Blue"; clicked => {Theme.action("preset","",2);} Rectangle {x: 10px; width: 12px; height: 12px; border-radius: 6px; background: #5396ef;} }
-                    Chip {label: "Rose Quartz"; clicked => {Theme.action("preset","",3);} Rectangle {x: 10px; width: 12px; height: 12px; border-radius: 6px; background: #d46799;} }
-                }
-                HorizontalLayout { spacing: 6px;
-                    Chip {label: "Graphite"; clicked => {Theme.action("preset","",4);} Rectangle {x: 10px; width: 12px; height: 12px; border-radius: 6px; background: #555761;} }
-                    Chip {label: "Pure Black"; clicked => {Theme.action("preset","",5);} Rectangle {x: 10px; width: 12px; height: 12px; border-radius: 6px; background: #000000;} }
-                }
-                HorizontalLayout { spacing: 6px;
-                    Chip {label: "Snow"; clicked => {Theme.action("preset","",6);} Rectangle {x: 10px; width: 12px; height: 12px; border-radius: 6px; background: #ffffff;} }
-                    Chip {label: "Transparent"; clicked => {Theme.action("preset","",7);} Rectangle {x: 10px; width: 12px; height: 12px; border-radius: 6px; background: #aeaaff;} }
-                }
-                Caption { text: "Цвета"; }
-                for row in [0,1,2,3]: HorizontalLayout {spacing: 5px;
-                    for col in [0,1,2]: Chip {
-                        property <int> id: row * 3 + col;
-                        label: ["Акцент","Фон","Панель","Плеер","Текст","Подписи","Иконки","Границы","Выбор","Прогресс","Волна","По умолч."][id];
-                        selected: Theme.slot == id;
-                        clicked => {Theme.action(id == 11 ? "clear" : "slot","",id);}
-                    }
-                }
-                HorizontalLayout {spacing: 6px;
-                    for sw[i] in [#8580ff,#ada5ff,#549def,#21abbc,#e79957,#e96189,#f2f2fa,#191b27]: Rectangle {
-                        height: 32px; horizontal-stretch: 1; border-radius: 10px; background: sw;
-                        TouchArea {mouse-cursor: pointer; clicked => {Theme.action("hex", ["8580ff","ada5ff","549def","21abbc","e79957","e96189","f2f2fa","191b27"][i],0);}}
-                    }
-                }
-                HorizontalLayout {spacing: 6px;
-                    Field {width: 148px; value <=> Theme.hex; submit => {Theme.action("hex",self.value,0);} }
-                    Chip {label: "Ввести HEX"; clicked => {Theme.action("hex",Theme.hex,0);} }
-                    Chip {label: "Запомнить"; clicked => {Theme.action("remember","",0);} }
-                }
-                if Theme.recent.length > 0: HorizontalLayout {spacing: 4px;
-                    for item in Theme.recent: Chip {label: item; clicked => {Theme.action("hex",item,0);}}
-                }
-                HorizontalLayout {spacing: 6px;
-                    Switch {label: "Стекло"; idx: 8;}
-                    Switch {label: "Анимации"; idx: 9;}
-                    Switch {label: "Компактно"; idx: 11;}
-                }
-                Chip {label: advanced ? "Скрыть дополнительные параметры" : "Расширенные параметры"; selected: advanced; clicked => {advanced = !advanced;}}
-                if advanced: VerticalLayout {spacing: 5px;
-                    HorizontalLayout {spacing: 6px;
-                        Chip {label: "RGB"; selected: !hsv; clicked => {hsv = false;}}
-                        Chip {label: "HSV"; selected: hsv; clicked => {hsv = true;}}
-                    }
-                    for i in [0,1,2]: Adjust {channel: true; idx: hsv ? i + 4 : i; label: hsv ? ["Тон","Насыщенность","Яркость"][i] : ["Красный","Зелёный","Синий"][i]; hi: hsv ? (i == 0 ? 359 : 100) : 255;}
-                    Adjust {channel: true; idx: 3; label: "Альфа"; hi: 255;}
-                    if Theme.can-pick: Chip { label: Theme.picking ? "Наведите курсор на цвет…" : "Пипетка с экрана · через 2 с"; clicked => {Theme.action("pick","",0);} }
-                    Caption {text: "Прозрачность и глубина";}
-                    Adjust {label: "Контент"; idx: 0; lo: 0; hi: 90;}
-                    Adjust {label: "Боковая панель"; idx: 1; lo: 0; hi: 95;}
-                    Adjust {label: "Плеер"; idx: 2; lo: 0; hi: 95;}
-                    Adjust {label: "Блики"; idx: 3; lo: 0; hi: 100;}
-                    Adjust {label: "Тени"; idx: 4; lo: 0; hi: 100;}
-                    Adjust {label: "Контур × 0,5 px"; idx: 5; lo: 0; hi: 6;}
-                    Adjust {label: "Скругление"; idx: 6; lo: 40; hi: 130;}
-                    Adjust {label: "Скорость"; idx: 7; lo: 40; hi: 200;}
-                    Adjust {label: "Размер текста"; idx: 10; lo: 85; hi: 112;}
-                    Switch {label: "Акцент из обложки"; idx: 12;}
-                    Switch {label: "Увеличение обложек"; idx: 15;}
-                    Caption {text: "Фоновое изображение";}
-                    Field {value <=> Theme.wallpaper; hint: "Полный путь к PNG, JPEG или WebP"; submit => {Theme.action("photo",self.value,0);}}
-                    HorizontalLayout {spacing: 6px;
-                        Chip {label: "Открыть путь"; clicked => {Theme.action("photo",Theme.wallpaper,0);}}
-                        Chip {label: "Обзор…"; clicked => {Theme.browse();}}
-                    }
-                    Adjust {label: "Размытие"; idx: 13; hi: 28;}
-                    Adjust {label: "Затемнение"; idx: 14; hi: 90;}
-                }
-                Caption {text: "Мои темы";}
-                for name in Theme.saved: HorizontalLayout {spacing: 5px;
-                    Chip {width: 202px; label: name; clicked => {title.value = name; Theme.action("load",name,0);}}
-                    Chip {label: "Копия"; clicked => {Theme.action("load",name,0);title.value = name + " 2";Theme.action("save",title.value,0);}}
-                    Chip {label: "Удалить"; clicked => {Theme.action("delete",name,0);}}
-                }
-                HorizontalLayout {spacing: 5px;
-                    title := Field {width: 215px; hint: "Имя темы";}
-                    Chip {label: "Сохранить тему"; clicked => {Theme.action("save",title.value,0);}}
-                }
-                file := Field {hint: "Путь к файлу .json";}
-                HorizontalLayout {spacing: 5px;
-                    Chip {label: "Импорт JSON";clicked => {Theme.action("import",file.value,0);}}
-                    Chip {label: "Экспорт JSON";clicked => {Theme.action("export",file.value,0);}}
-                }
+                x: 20px; y: 0; width: 368px; height: self.preferred-height;
+                if root.tab == 0: ThemesPage {}
+                if root.tab == 1: BackgroundPage {}
+                if root.tab == 2: ColorPage {}
+                if root.tab == 3: EffectsPage {}
             }
         }
-        Text {x: 20px; y: parent.height - 82px; width: 368px; overflow: elide; color: Theme.muted; font-size: 13px; text: Theme.status;}
-        HorizontalLayout {x: 20px; y: parent.height - 54px; width: 368px; height: 34px; spacing: 8px;
-            Chip {label: "Отменить"; clicked => {Theme.action("cancel","",0);}}
-            Chip {label: "Применить"; selected: true; clicked => {Theme.action("apply","",0);}}
+        ScrollBar {
+            y: scroll.y; height: scroll.height; remember: false; always-visible: true;
+            content-y <=> scroll.content-y; content-height: scroll.content-height;
+        }
+        Rectangle { y: parent.height - 87px; width: 368px; height: 1px; background: Theme.controls-color-secondary-default-hovered; }
+        Text {
+            x: 20px; y: parent.height - 79px; width: 368px; overflow: elide; color: Theme.popup-muted; font-size: 13px;
+            text: Theme.status != "" ? Theme.status : Theme.photo-error ? "Фон недоступен. Выберите другой файл."
+                : Theme.photo-loading ? "Загружаем фон…" : "Изменения видны сразу. Нажмите «Применить».";
+        }
+        HorizontalLayout {
+            x: 20px; y: parent.height - 54px; width: 368px; height: 34px; spacing: 8px;
+            Chip { label: "Отменить"; clicked => { Theme.action("cancel", "", 0); } }
+            Chip { label: Theme.photo-loading ? "Загрузка…" : "Применить"; selected: true; clicked => { Theme.action("apply", "", 0); } }
         }
     }
 }

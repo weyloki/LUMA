@@ -131,6 +131,14 @@ export component AppWindow inherits Window {
     property <bool> classic-plain: (Classic.tracks-page && App.list-kind == "likes") || App.list-kind == "plain" || App.list-kind == "dislikes" || App.list-kind == "artist";
     property <length> classic-top: classic-header ? 0px : Classic.top;
 
+    // Первый кадр нужен даже в лёгком режиме. Пока фон скрыт, очередь кадров ждёт.
+    Timer {
+        interval: max(1, Theme.frame-ms) * 1ms;
+        running: Theme.frame-ms > 0 && (Theme.photo-loading
+            || (Theme.awake && App.motion && !App.classic && !App.mini && !App.fullscreen));
+        triggered => { Theme.next-frame(); }
+    }
+
     if !App.classic && !App.mini: Rectangle {
         background: @linear-gradient(128deg, Theme.accent.with-alpha(0.16), transparent 52%, Theme.ribbon.with-alpha(0.12));
         if Theme.photo.width > 0: Image { width: parent.width; height: parent.height; source: Theme.photo; image-fit: cover; }

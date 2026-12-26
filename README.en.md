@@ -28,13 +28,17 @@ Try searching for **Идеальный бит**, the playlist pictured above. Cl
 
 | Settings → Appearance | Player bar → sliders icon |
 | :--- | :--- |
-| ![Liquid Glass editor with wallpaper controls and eight presets](docs/screenshots/themes.jpg) | ![Sound settings with three quality levels and an equalizer switch](docs/screenshots/sound.jpg) |
-| Try **Pearl Glass** for a light theme or **Midnight Glass** for a dark one. Choose a background, adjust the panel opacity in advanced settings and click **Применить** (Apply). | Choose the lowest setting on a slow connection. The highest setting supports lossless playback when available. The switch below the quality options turns on the equalizer. |
+| ![Liquid Glass editor with the color wheel, brightness and opacity controls](docs/screenshots/colors.png) | ![Sound settings with three quality levels and an equalizer switch](docs/screenshots/sound.jpg) |
+| Under **Темы** (Themes), try **Pearl Glass** for a light theme or **Midnight Glass** for a dark one. Open **Эффекты** (Effects) to adjust panel transparency and text size. | Choose the lowest setting on a slow connection. The highest setting supports lossless playback when available. The switch below the quality options turns on the equalizer. |
+
+Open **Фон** (Background) to choose a GIF, PNG, JPEG or WebP and adjust blur and dimming. Keep the file in place so LUMA can load it at startup. GIFs pause in light performance mode and when animations are off.
+
+Under **Цвета** (Colors), select an element and drag the marker around the color wheel. Adjust brightness and opacity with the sliders. Open **Точная настройка цвета** for HEX, RGB or HSV. Click **Применить** (Apply) to keep your changes.
 
 <details>
 <summary><b>Save and share a theme</b></summary>
 
-The theme editor uses Russian labels. Under **Мои темы** (My themes), name your theme, click **Сохранить тему** (Save theme), then **Применить** (Apply). To share it, enter the full path to a new `.json` file and click **Экспорт JSON**. LUMA leaves out the wallpaper and its local path.
+Under **Темы → Мои темы** (My themes), name your theme, click **Сохранить тему** (Save theme), then **Применить** (Apply). To share it, open **Импорт и экспорт тем**, enter the full path to a new `.json` file and click **Экспорт JSON**. LUMA leaves out the wallpaper and its local path.
 
 On another PC, enter the path to the saved file, click **Импорт JSON**, choose a wallpaper and click **Применить**. Click **Отменить** (Cancel) to undo the preview.
 

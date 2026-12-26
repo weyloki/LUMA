@@ -292,12 +292,20 @@ pub fn set_dark_titlebar(w: &slint::Window, dark: bool) {
 
 /// Системный диалог выбора картинки (JPEG, PNG). `None` — пользователь отказался.
 pub fn pick_image(owner: &slint::Window, title: &str) -> Option<String> {
+    choose_image(owner, title, "Изображения (*.jpg, *.png)\0*.jpg;*.jpeg;*.png\0\0")
+}
+
+pub fn pick_wallpaper(owner: &slint::Window) -> Option<String> {
+    choose_image(
+        owner,
+        "Выбрать фон LUMA",
+        "Изображения (*.jpg, *.png, *.webp, *.gif)\0*.jpg;*.jpeg;*.png;*.webp;*.gif\0\0",
+    )
+}
+
+fn choose_image(owner: &slint::Window, title: &str, filter: &str) -> Option<String> {
     use windows_sys::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW};
-    let filter: Vec<u16> = if title == "Выбрать фон LUMA" {
-        "Изображения (*.jpg, *.png, *.webp)\0*.jpg;*.jpeg;*.png;*.webp\0\0"
-    } else {
-        "Изображения (*.jpg, *.png)\0*.jpg;*.jpeg;*.png\0\0"
-    }.encode_utf16().collect();
+    let filter: Vec<u16> = filter.encode_utf16().collect();
     let title = wide(title);
     let mut buf = vec![0u16; 1024];
     unsafe {
