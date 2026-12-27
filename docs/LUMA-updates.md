@@ -21,9 +21,20 @@
 
 За код, проверку внешних изменений и подтверждение запросов на подпись LUMA отвечает владелец репозитория [@weyloki](https://github.com/weyloki). LUMA основана на [yamusic-rs](https://github.com/SpolzerMod/yamusic-rs). Для подписи через фонд допускается только сборка из исходников LUMA в GitHub Actions с ручным подтверждением каждого запроса.
 
-**Данные и удаление приложения.** Вход, поиск, воспроизведение и синхронизация используют [сервисы Яндекса](https://yandex.ru/legal/confidential/). Проверка обновлений обращается к [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) и передаёт название пакета и версию. При включённом Rich Presence плеер передаёт запущенному клиенту [Discord](https://discord.com/privacy) сведения о треке для показа в профиле. Проверку обновлений и Rich Presence можно выключить в настройках. Подробнее о [локальных данных и защите токенов](../SECURITY.md#как-устроена-защита).
+## Privacy policy
+
+**Данные LUMA для Windows**
+
+- **Яндекс Музыка.** Вы вводите пароль на сайте Яндекса. Для входа плеер использует код устройства. При работе с сервисом он передаёт Яндексу идентификатор устройства, токен для авторизованных запросов, запросы поиска, действия с коллекцией и сведения о воспроизведении. [Политика Яндекса](https://yandex.ru/legal/confidential/).
+- **GitHub.** По умолчанию LUMA проверяет обновления при запуске и затем раз в полчаса. В запросе указаны имя пакета и версия. Проверку можно выключить в разделе «Обновления». [Политика GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+- **Discord.** Rich Presence по умолчанию включён. Если клиент Discord запущен, LUMA передаёт ему название трека, исполнителя, альбом, ссылку на обложку и время воспроизведения. Эту информацию могут видеть другие пользователи Discord. Rich Presence можно отключить в настройках плеера. [Политика Discord](https://discord.com/privacy).
+- **На компьютере.** Плеер сохраняет настройки, идентификатор устройства, журнал, историю прослушиваний и кэш в профиле пользователя. Windows защищает сохранённые токены с помощью DPAPI. [Подробнее о хранении токенов и отзыве доступа](../SECURITY.md#как-устроена-защита).
 
 Для удаления отключите автозапуск, выйдите из аккаунта, закройте плеер через трей и удалите EXE. Папка `%APPDATA%\yamusic-rs` может использоваться также исходным плеером. Перед удалением данных сохраните нужные настройки и темы. Скачанная музыка хранится отдельно.
+
+**English.** LUMA connects to Yandex Music for device sign-in, search, library changes and playback synchronization. These requests can include a device ID, access token, search terms and playback activity. You enter your password on Yandex’s site. By default LUMA checks GitHub for updates with its package name and version, and shares track details with the local Discord client for Rich Presence. Discord may display these details to other users. You can turn off both features in Settings. The service privacy policies are linked above.
+
+The Windows app stores settings, a device ID, logs, listening history and cache in the user profile. Windows protects saved tokens with DPAPI. To remove the app, disable autostart, sign out, quit from the tray and delete the EXE. Back up any data you want to keep before removing `%APPDATA%\yamusic-rs`, which can be shared with the upstream player. Music downloads are stored separately.
 
 ## Как проверить скачанный файл
 
