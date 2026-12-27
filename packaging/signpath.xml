@@ -1,0 +1,11 @@
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="LUMA-Liquid.exe" product-name="LUMA" original-filename="LUMA-Liquid.exe"
+             product-version="${version}" file-version="${version}">
+      <authenticode-sign description="LUMA" description-url="https://github.com/weyloki/LUMA" />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

@@ -11,18 +11,26 @@ on:
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      artifact: ${{ steps.input.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Тег совпадает с версией в Cargo.toml
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Версия пакета и тег
+        id: package
         shell: bash
         run: |
           v=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+          if [[ "$GITHUB_REF_TYPE" == tag && "v$v" != "$GITHUB_REF_NAME" ]]; then
             echo "::error::Тег $GITHUB_REF_NAME, а в Cargo.toml версия $v"
             exit 1
           fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -37,13 +45,82 @@ jobs:
         if: github.ref_type == 'tag'
       - run: cargo build --locked --release --bin yamusic-rs
 
-      - name: SHA-256
+      - name: Проверка ресурсов EXE и SHA-256 сборки
         shell: pwsh
-        run: (Get-FileHash target/release/yamusic-rs.exe -Algorithm SHA256).Hash.ToLower()
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          New-Item -ItemType Directory -Path unsigned
+          Copy-Item target/release/yamusic-rs.exe unsigned/LUMA-Liquid.exe
+          ./tools/check-windows-release.ps1 -Exe unsigned/LUMA-Liquid.exe -Version $env:VERSION
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type != 'tag'
+        with:
+          path: target/release/yamusic-rs.exe
+          archive: false
+
+      # SignPath проверяет происхождение ZIP из GitHub Actions. В релиз он не попадёт.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        id: input
+        with:
+          name: windows-input
+          path: unsigned/LUMA-Liquid.exe
+          if-no-files-found: error
+
+  windows-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    env:
+      VERSION: ${{ needs.windows.outputs.version }}
+      SIGNPATH: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' || vars.SIGNPATH_PROJECT_SLUG != '' || vars.SIGNPATH_SIGNING_POLICY_SLUG != '' }}
+    outputs:
+      sha256: ${{ steps.check.outputs.sha256 }}
+      authenticode: ${{ steps.check.outputs.authenticode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+
+      - name: Подпись издателя Windows через SignPath Foundation
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ needs.windows.outputs.artifact }}
+          parameters: |
+            version: ${{ toJSON(needs.windows.outputs.version) }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: dist
+
+      - name: Сборка без Authenticode, пока SignPath не настроен
+        if: env.SIGNPATH != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-input
+          path: dist
+
+      - name: Проверка итогового EXE перед подписью обновления
+        id: check
+        shell: pwsh
+        run: |
+          $required = $env:SIGNPATH -eq 'true'
+          $sha = ./tools/check-windows-release.ps1 -Exe dist/LUMA-Liquid.exe -Version $env:VERSION -RequireSignPath:$required
+          if (!$required) { Write-Output '::warning::Выпуск без подписи издателя Windows.' }
+          "sha256=$sha" >> $env:GITHUB_OUTPUT
+          "authenticode=$env:SIGNPATH" >> $env:GITHUB_OUTPUT
 
       - name: Подпись обновления LUMA
-        id: sign
-        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           LUMA_SIGNING_KEY: ${{ secrets.LUMA_SIGNING_KEY }}
@@ -52,23 +129,16 @@ jobs:
             Write-Output "::warning::Нет ключа подписи. Для автоустановки приложите LUMA-Liquid.exe.sig к релизу вручную."
             exit 0
           }
-          $version = $env:GITHUB_REF_NAME.Substring(1)
-          ./tools/sign-update.ps1 -Exe target/release/yamusic-rs.exe -Version $version
-          ./tools/sign-update.ps1 -Exe target/release/yamusic-rs.exe -Version $version -Verify
-          "signed=true" >> $env:GITHUB_OUTPUT
-      - uses: actions/upload-artifact@v7
-        if: steps.sign.outputs.signed == 'true'
-        with:
-          name: yamusic-rs-signature
-          path: target/release/yamusic-rs.exe.sig
-          archive: false
+          ./tools/sign-update.ps1 -Exe dist/LUMA-Liquid.exe -Version $env:VERSION
+          ./tools/sign-update.ps1 -Exe dist/LUMA-Liquid.exe -Version $env:VERSION -Verify
 
-      # Без zip: из артефактов скачивается сразу yamusic-rs.exe.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: yamusic-rs-exe
-          path: target/release/yamusic-rs.exe
-          archive: false
+          name: windows-release
+          path: |
+            dist/LUMA-Liquid.exe
+            dist/LUMA-Liquid.exe.sig
+          if-no-files-found: error
 
   # Ubuntu 22.04 — самая старая glibc (2.35) среди поддерживаемых: собранное здесь
   # запускается и на ней, и на всех более новых дистрибутивах.
@@ -213,10 +283,12 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: windows
+    needs: windows-release
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Проверить, опубликован ли релиз вручную
         id: existing
@@ -228,11 +300,28 @@ jobs:
             echo "found=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: steps.existing.outputs.found != 'true'
         with:
+          name: windows-release
           path: dist
-          merge-multiple: true
+
+      - name: Сверка файла с результатом проверки Windows
+        if: steps.existing.outputs.found != 'true'
+        working-directory: dist
+        env:
+          SHA256: ${{ needs.windows-release.outputs.sha256 }}
+        run: |
+          printf '%s  LUMA-Liquid.exe\n' "$SHA256" > LUMA-Liquid.exe.sha256
+          sha256sum --strict -c LUMA-Liquid.exe.sha256
+
+      - name: Подтверждение происхождения EXE на GitHub
+        if: steps.existing.outputs.found != 'true'
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/LUMA-Liquid.exe
+          create-storage-record: false
 
       # В «What's Changed» GitHub кладёт только PR: свои коммиты дописываем туда же.
       - name: Заметки релиза
@@ -271,11 +360,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          AUTHENTICODE: ${{ needs.windows-release.outputs.authenticode }}
+          PROVENANCE: ${{ steps.provenance.outputs.attestation-url }}
         run: |
-          mv dist/yamusic-rs.exe dist/LUMA-Liquid.exe
-          files=(dist/LUMA-Liquid.exe)
-          if [[ -f dist/yamusic-rs.exe.sig ]]; then
-            mv dist/yamusic-rs.exe.sig dist/LUMA-Liquid.exe.sig
-            files+=(dist/LUMA-Liquid.exe.sig)
-          fi
+          files=(dist/LUMA-Liquid.exe dist/LUMA-Liquid.exe.sha256)
+          if [[ -f dist/LUMA-Liquid.exe.sig ]]; then files+=(dist/LUMA-Liquid.exe.sig); fi
+          {
+            printf '\n## Проверка LUMA-Liquid.exe\n\n'
+            if [[ "$AUTHENTICODE" == true ]]; then
+              echo 'Издатель Windows — SignPath Foundation. Подпись Authenticode проверена.'
+            else
+              echo 'EXE без подписи издателя Windows. SmartScreen может показать предупреждение.'
+            fi
+            printf '\nSHA-256 `%s`\n\n' "$(cut -d' ' -f1 dist/LUMA-Liquid.exe.sha256)"
+            printf '[Происхождение сборки](%s) · [Code signing policy](https://github.com/%s/blob/%s/docs/LUMA-updates.md#code-signing-policy)\n' "$PROVENANCE" "$GH_REPO" "$GITHUB_REF_NAME"
+          } >> notes.md
           gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --title "LUMA ${GITHUB_REF_NAME#v}" --notes-file notes.md

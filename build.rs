@@ -51,7 +51,6 @@ mod resources {
 
     fn version_info() -> String {
         let version = std::env::var("CARGO_PKG_VERSION").unwrap();
-        let exe = std::env::var("CARGO_PKG_NAME").unwrap();
         let nums: Vec<&str> = version.split(['.', '-']).take(3).collect();
         let num = format!("{},0", nums.join(","));
         format!(
@@ -69,8 +68,8 @@ BEGIN
       VALUE "ProductName", "{APP_NAME}"
       VALUE "FileVersion", "{version}"
       VALUE "ProductVersion", "{version}"
-      VALUE "InternalName", "{exe}"
-      VALUE "OriginalFilename", "{exe}.exe"
+      VALUE "InternalName", "{APP_NAME}"
+      VALUE "OriginalFilename", "LUMA-Liquid.exe"
     END
   END
   BLOCK "VarFileInfo"

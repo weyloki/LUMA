@@ -10,7 +10,7 @@ Listen to My Wave and your playlists. Customize colors, wallpaper and panel opac
 
 [![Download LUMA for Windows x64](docs/download.svg)](https://github.com/weyloki/LUMA/releases/latest/download/LUMA-Liquid.exe)
 
-[Releases](https://github.com/weyloki/LUMA/releases) · [FAQ](#faq) · [Report a bug](https://github.com/weyloki/LUMA/issues/new/choose) · [Русский](README.md)
+[Releases](https://github.com/weyloki/LUMA/releases) · [Verify the EXE](#verify-the-exe) · [FAQ](#faq) · [Report a bug](https://github.com/weyloki/LUMA/issues/new/choose) · [Русский](README.md)
 
 </div>
 
@@ -117,16 +117,20 @@ Settings and the log live in `%APPDATA%\yamusic-rs`. LUMA keeps the original pro
 
 </details>
 
-<details>
-<summary><b>How can I check the download?</b></summary>
+### Verify the EXE
+
+“Unknown publisher” means Windows could not verify the publisher of the EXE. Version 1.2.6 has no Authenticode signature. LUMA checks the separate `.sig` file during updates. [SmartScreen](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation) also considers download reputation.
 
 Run this in PowerShell in the folder containing the EXE and compare the result with the SHA-256 digest for that file in the [matching release](https://github.com/weyloki/LUMA/releases).
 
 ```powershell
 Get-FileHash .\LUMA-Liquid.exe -Algorithm SHA256
+Get-AuthenticodeSignature .\LUMA-Liquid.exe | Format-List Status,SignerCertificate
 ```
 
-</details>
+A matching hash confirms that you downloaded the same file. If the hash or signature differs from the release information, or your antivirus reports a threat, do not run the file. Keep protection enabled.
+
+[Code signing policy](docs/LUMA-updates.md#code-signing-policy) · [How to verify the update signature](docs/LUMA-updates.md#как-проверить-скачанный-файл)
 
 <details>
 <summary><b>How does playback work?</b></summary>

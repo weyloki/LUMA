@@ -10,7 +10,7 @@
 
 [![Скачать LUMA для Windows x64](docs/download.svg)](https://github.com/weyloki/LUMA/releases/latest/download/LUMA-Liquid.exe)
 
-[Все версии](https://github.com/weyloki/LUMA/releases) · [Помощь](#вопросы) · [Сообщить об ошибке](https://github.com/weyloki/LUMA/issues/new/choose) · [English](README.en.md)
+[Все версии](https://github.com/weyloki/LUMA/releases) · [Проверка EXE](#проверка-exe) · [Помощь](#вопросы) · [Сообщить об ошибке](https://github.com/weyloki/LUMA/issues/new/choose) · [English](README.en.md)
 
 </div>
 
@@ -123,16 +123,20 @@
 
 </details>
 
-<details>
-<summary><b>Как проверить скачанный файл?</b></summary>
+### Проверка EXE
+
+Если Windows показывает «Неизвестный издатель», она не смогла подтвердить издателя EXE. У версии 1.2.6 нет подписи Authenticode. Отдельный файл `.sig` проверяет сам плеер. [SmartScreen](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation) учитывает также репутацию загрузки.
 
 Откройте PowerShell в папке с EXE. Выполните команду и сравните результат с SHA-256 файла в [соответствующем релизе](https://github.com/weyloki/LUMA/releases).
 
 ```powershell
 Get-FileHash .\LUMA-Liquid.exe -Algorithm SHA256
+Get-AuthenticodeSignature .\LUMA-Liquid.exe | Format-List Status,SignerCertificate
 ```
 
-</details>
+Совпадение SHA-256 подтверждает, что скачан тот же файл. Если сумма отличается, подпись не соответствует описанию релиза или антивирус сообщает об угрозе, не запускайте файл. Оставьте защиту включённой.
+
+[Code signing policy](docs/LUMA-updates.md#code-signing-policy) · [Как проверить подпись обновления](docs/LUMA-updates.md#как-проверить-скачанный-файл)
 
 <details>
 <summary><b>Как работает плеер?</b></summary>

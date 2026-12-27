@@ -25,8 +25,8 @@ const PAUSE_MAX: Duration = Duration::from_secs(10 * 60);
 /// считает именно байты UTF-8. Если лимит превышен, он молча выбрасывает всю
 /// активность, хотя клиент отвечает «принято»: статус виден только себе.
 const TEXT_MAX: usize = 128;
-/// Ссылка первой кнопки статуса: сайт со скачиванием.
-const SITE_URL: &str = "https://spolzermod.github.io/yamusic-rs/";
+/// Страница с EXE и данными для проверки из того же репозитория, что и обновления.
+const SITE_URL: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases/latest");
 
 #[derive(Clone, Default)]
 pub struct DiscordCfg {
