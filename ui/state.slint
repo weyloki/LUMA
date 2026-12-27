@@ -21,10 +21,11 @@ export global App {
     in property <[string]> global-labels;
     in property <string> global-message;
     callback clear-global(int);
-    in property <bool> vinyl;
-    in property <float> disc-angle;
-    in property <float> disc-pulse;
-    in property <image> disc-surface;
+    public function open-global-keys() {
+        shortcut-row = -1;
+        global-row = -1;
+        global-open = true;
+    }
     in-out property <int> library-panel;
     in property <int> library-tab;
     in property <bool> no-repeats;
@@ -538,7 +539,7 @@ export global App {
     in property <bool> visualizer;
     // На странице волны нет нижнего плеера, в Classic спектр есть только на весь экран.
     out property <bool> spectrum-visible: visualizer && has-track &&
-        (fullscreen ? !vinyl : !classic && page != Page.wave);
+        (fullscreen || (!classic && page != Page.wave));
     in property <[float]> spectrum;
     in property <bool> cache-busy;
     in property <int> sleep-minutes;

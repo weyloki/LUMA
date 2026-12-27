@@ -41,6 +41,19 @@ fn main() -> Result<(), slint::PlatformError> {
         format!("{}:{:02}", seconds / 60, seconds % 60).into()
     });
     app.set_smooth(false);
+    // Проверяем кнопки без аккаунта, создания плейлистов и записи настроек плеера.
+    let actions = ui.as_weak();
+    app.on_library_action(move |name, index| {
+        let u = actions.unwrap();
+        let a = u.global::<App>();
+        match name.as_str() {
+            "stats" => a.set_library_panel(1),
+            "mix" => a.set_library_panel(2),
+            "queue" => a.set_library_panel(3),
+            "avoid" => a.set_no_repeats(index == 1),
+            _ => {}
+        }
+    });
     app.set_page(Page::Trends);
     app.set_landing_title("Для вас и Тренды".into());
     glass::bind(&ui, || true);
@@ -132,6 +145,8 @@ fn main() -> Result<(), slint::PlatformError> {
             9 => {
                 assert!(!t.get_editing());
                 save("wave");
+                click(&u, 846., 545.);
+                assert!(a.get_no_repeats());
                 a.set_sleep_minutes(30);
                 a.set_sleep_left("29:45".into());
                 a.set_visualizer(true);
@@ -150,11 +165,25 @@ fn main() -> Result<(), slint::PlatformError> {
             }
             10 => {
                 save("settings");
+                click(&u, 680., 140.);
+                assert!(a.get_global_open());
+                a.set_global_open(false);
+                click(&u, 350., 140.);
+                assert_eq!(a.get_library_panel(), 3);
+                a.set_library_panel(0);
+                click(&u, 610., 214.);
+                assert!(!a.get_no_repeats());
                 a.set_classic(true);
                 assert!(!a.get_spectrum_visible());
             }
             11 => {
                 save("settings-classic");
+                click(&u, 740., 245.);
+                assert!(a.get_global_open());
+                a.set_global_open(false);
+                click(&u, 380., 245.);
+                assert_eq!(a.get_library_panel(), 3);
+                a.set_library_panel(0);
                 a.set_donate_shown(false);
             }
             12 => {
@@ -195,8 +224,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 t.set_editing(false);
                 a.set_smooth(true);
                 a.set_playing(true);
-                a.set_vinyl(true);
-                assert!(!a.get_spectrum_visible());
+                assert!(a.get_spectrum_visible());
                 assert!(t.get_live_animated());
                 t.invoke_action("live".into(), "0".into(), 3);
                 assert!(!t.get_live_animated());
@@ -206,24 +234,21 @@ fn main() -> Result<(), slint::PlatformError> {
             }
             17 => {
                 motion.tick(&a, &t, true, &[0.3; 20]);
-                assert!(a.get_disc_surface().size().width > 0);
-                assert!(a.get_disc_pulse() > 0.);
-                save("vinyl-wave");
+                assert!(t.get_live_frame().size().width > 0);
+                save("fullscreen-wave");
                 t.set_track(slint::Color::from_rgb_u8(201, 117, 251));
-                assert!(a.get_disc_angle() > 0.);
                 a.set_classic(true);
                 t.invoke_action("live".into(), "2".into(), 0);
                 motion.tick(&a, &t, true, &[0.3; 20]);
             }
             18 => {
-                save("vinyl-classic");
-                let previous = a.get_disc_angle();
+                assert!(a.get_spectrum_visible());
+                save("fullscreen-classic");
+                let previous = t.get_live_frame();
                 motion.tick(&a, &t, false, &[0.; 20]);
-                assert_eq!(a.get_disc_angle(), previous);
+                assert_eq!(t.get_live_frame(), previous);
                 a.set_smooth(false);
                 motion.tick(&a, &t, true, &[0.; 20]);
-                assert_eq!(a.get_disc_angle(), previous);
-                assert_eq!(a.get_disc_pulse(), 0.);
                 a.set_fullscreen(false);
                 a.set_page(Page::Collection);
                 a.set_library_panel(1);
@@ -231,6 +256,16 @@ fn main() -> Result<(), slint::PlatformError> {
                 a.set_stat_since("21.12.2026".into());
                 a.set_stat_time("1:14:25".into());
                 a.set_stat_count(17);
+                let ranking = std::rc::Rc::new(slint::VecModel::from(vec![
+                    slint::SharedString::from("Первый трек  ·  Аврора   ×5"),
+                    slint::SharedString::from("Второй трек  ·  Орбита   ×3"),
+                ]));
+                a.set_rank_tracks(ranking.clone().into());
+                a.set_mix_rows(ranking.into());
+                a.set_rank_artists(std::rc::Rc::new(slint::VecModel::from(vec![
+                    slint::SharedString::from("Аврора   ×5"),
+                    slint::SharedString::from("Орбита   ×3"),
+                ])).into());
                 a.set_activity(std::rc::Rc::new(slint::VecModel::from(vec![0.4f32, 0.6, 0.28, 1., 0.78, 0., 0.])).into());
             }
             19 => {
@@ -242,13 +277,17 @@ fn main() -> Result<(), slint::PlatformError> {
                 motion.tick(&a, &t, true, &[0.; 20]);
             }
             20 => {
+                save("mix-tracks");
+                a.set_mix_rows(Default::default());
+            }
+            21 => {
                 save("mix");
                 a.set_library_panel(3);
                 a.set_copy_title("LUMA".into());
                 a.set_copy_has_history(true);
                 a.set_copy_count(12);
             }
-            21 => {
+            22 => {
                 save("copy");
                 a.set_library_panel(0);
                 let labels = ["P", "B", "N", "K", "U", "D", "M"]
@@ -256,35 +295,62 @@ fn main() -> Result<(), slint::PlatformError> {
                 a.set_global_labels(std::rc::Rc::new(slint::VecModel::from(labels.to_vec())).into());
                 a.set_global_open(true);
             }
-            22 => {
+            23 => {
                 save("global");
                 a.set_global_open(false);
                 t.invoke_action("cancel".into(), "".into(), 0);
                 assert!(!t.get_live_on());
                 assert_eq!(t.get_wallpaper().as_str(), "docs/logo.png");
                 a.set_fullscreen(true);
-                a.set_vinyl(true);
                 a.set_smooth(false);
                 a.set_fs_mode(1);
                 u.window().set_size(slint::LogicalSize::new(960., 640.));
             }
-            23 => {
-                save("vinyl-queue");
+            24 => {
+                save("fullscreen-queue");
                 a.set_fs_mode(2);
                 a.set_lyrics_scrolled(true);
                 a.set_lyrics(std::rc::Rc::new(slint::VecModel::from(vec![LyricLine {
                     text: "Текст песни".into(), time: 0.,
                 }])).into());
             }
-            24 => {
-                save("vinyl-lyrics");
+            25 => {
+                save("fullscreen-lyrics");
                 a.set_fs_mode(0);
                 t.set_base_dark(true);
                 t.set_track(slint::Color::from_rgb_u8(90, 191, 149));
                 u.window().set_size(slint::LogicalSize::new(1300., 896.));
             }
-            25 => {
-                save("vinyl-large");
+            26 => {
+                save("fullscreen-large");
+                a.set_fullscreen(false);
+                a.set_page(Page::Collection);
+                u.window().set_size(slint::LogicalSize::new(960., 640.));
+            }
+            27 => {
+                save("collection");
+                click(&u, 100., 338.);
+                assert_eq!(a.get_library_panel(), 1);
+                a.set_library_panel(0);
+                click(&u, 100., 376.);
+                assert_eq!(a.get_library_panel(), 2);
+                a.set_library_panel(0);
+                a.set_classic(true);
+            }
+            28 => {
+                save("collection-classic");
+                click(&u, 100., 400.);
+                assert_eq!(a.get_library_panel(), 1);
+                a.set_library_panel(0);
+                click(&u, 100., 440.);
+                assert_eq!(a.get_library_panel(), 2);
+                a.set_library_panel(0);
+                a.set_page(Page::Wave);
+            }
+            29 => {
+                save("radio-classic");
+                click(&u, 810., 168.);
+                assert!(a.get_no_repeats());
                 slint::quit_event_loop().unwrap();
             }
             _ => {}

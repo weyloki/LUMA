@@ -1,6 +1,6 @@
 // Классические страницы исполнителя, поиска, чарта, очереди и сетки карточек.
 
-import { Chip, EntryPoints } from "library.slint";
+import { SaveQueue, EntryPoints } from "music_actions.slint";
 import { Cover, ScrollBar } from "widgets.slint";
 import { App, Dialogs, T } from "state.slint";
 import { CardItem } from "models.slint";
@@ -621,7 +621,7 @@ export component ClassicQueue inherits Rectangle {
             width: root.content-w - 100px;
             text: T.t("Очередь прослушивания");
         }
-        Chip { x: root.left; y: 126px; width: 240px; label: T.t("Сохранить как плейлист"); clicked => { App.library-action("queue",0); } }
+        SaveQueue { x: root.left; y: 126px; }
         ClassicColumns {
             x: root.left;
             y: 178px;
@@ -689,6 +689,7 @@ export component ClassicGrid inherits Rectangle {
     property <int> cols: max(1, floor((content-w + 20px) / 182px));
     property <length> card: (content-w - (cols - 1) * 20px) / cols;
     property <bool> artists: kind == "artists";
+    property <length> grid-top: artists ? 182px : 224px;
     property <[CardItem]> items: artists ? App.my-artists : kind == "playlists" ? App.playlists : App.albums;
     property <[length]> tops: App.grid-rows(artists ? "my-artists" : kind, cols, card / 1px, items.length);
     changed kind => { flick.content-y = 0; }
@@ -697,14 +698,14 @@ export component ClassicGrid inherits Rectangle {
         mouse-drag-pan-enabled: false;
         width: root.width;
         height: root.height;
-        content-height: 182px + root.tops[root.tops.length - 1] + 32px;
+        content-height: root.grid-top + root.tops[root.tops.length - 1] + 32px;
         PageTitle {
             x: root.left;
             y: 41.6px;
             width: root.content-w - 100px;
             text: root.artists ? T.t("Исполнители") : root.kind == "playlists" ? T.t("Плейлисты") : T.t("Альбомы");
         }
-        if !root.artists: EntryPoints { x: root.left; y: 128px; width: min(root.content-w, 400px); }
+        if !root.artists: EntryPoints { x: root.left; y: 128px; width: min(root.content-w, 780px); }
         if root.kind == "playlists": CommandButton {
             x: root.left + root.content-w - 80px;
             y: 72px;
@@ -724,8 +725,8 @@ export component ClassicGrid inherits Rectangle {
             clicked => { App.refresh-page(); }
         }
         for r in max(0, root.tops.length - 1): Rectangle {
-            property <length> top: 182px + root.tops[r];
-            property <bool> near: top < -flick.content-y + flick.height + 100px && 182px + root.tops[r + 1] > -flick.content-y - 100px;
+            property <length> top: root.grid-top + root.tops[r];
+            property <bool> near: top < -flick.content-y + flick.height + 100px && root.grid-top + root.tops[r + 1] > -flick.content-y - 100px;
             x: root.left;
             y: self.top;
             width: root.content-w;

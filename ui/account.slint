@@ -1,5 +1,6 @@
 // Меню профиля (в стиле Яндекс ID), страница настроек и экран входа по коду.
 
+import { MusicActions } from "music_actions.slint";
 import { Theme } from "theme.slint";
 import { Icons, Icon, Cover, NavCircle, PillButton, ScrollBar, Label, SleepPicker } from "widgets.slint";
 import { T, App } from "state.slint";
@@ -497,6 +498,7 @@ export component SettingsPage inherits Rectangle {
             width: min(536px, root.width - 48px);
             spacing: 28px;
             alignment: start;
+            MusicActions { }
             if App.donate-shown: DonateCard { }
             VerticalLayout {
                 spacing: 16px;
@@ -563,13 +565,13 @@ export component SettingsPage inherits Rectangle {
                 title: T.t("Режим работы");
                 ModeOption {
                     title: T.t("Плавный");
-                    desc: T.t("Живые фоны, винил и GIF движутся, если разрешены анимации");
+                    desc: T.t("Живые фоны и GIF движутся, если разрешены анимации");
                     selected: App.smooth;
                     clicked => { App.setting("mode:smooth"); }
                 }
                 ModeOption {
                     title: T.t("Лёгкий");
-                    desc: T.t("Статичные фоны, винил и GIF. Меньше нагрузка, текст песен обновляется");
+                    desc: T.t("Статичные фоны и GIF. Меньше нагрузка, текст песен обновляется");
                     selected: !App.smooth;
                     clicked => { App.setting("mode:lite"); }
                 }

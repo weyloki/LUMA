@@ -1,0 +1,116 @@
+import { App, T } from "state.slint";
+import { Theme } from "theme.slint";
+
+component ActionTile inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> enabled: true;
+    callback clicked();
+    horizontal-stretch: 1;
+    border-radius: 15px;
+    background: Theme.accent.mix(Theme.popup, hit.has-hover && enabled ? 0.18 : 0.075);
+    border-color: Theme.accent.with-alpha(hit.has-hover && enabled ? 0.6 : 0.2);
+    border-width: 1px;
+    animate background, border-color { duration: App.motion ? 130ms : 0ms; }
+    Rectangle {
+        x: 12px; width: 38px; height: 38px; border-radius: 12px;
+        background: Theme.accent.with-alpha(0.18);
+        Image { width: 23px; height: 23px; source: root.icon; colorize: Theme.focus; }
+    }
+    VerticalLayout {
+        x: 61px; width: parent.width - self.x - 26px;
+        alignment: center; spacing: 3px;
+        Text { text: root.title; color: Theme.popup-ink; font-size: 15px; font-weight: 700; overflow: elide; }
+        Text { text: root.detail; color: Theme.popup-muted; font-size: 12px; overflow: elide; }
+    }
+    if enabled: Image {
+        x: parent.width - 22px; width: 14px; height: 14px;
+        source: @image-url("../icons/classic/right.svg");
+        colorize: hit.has-hover ? Theme.focus : Theme.popup-muted;
+    }
+    hit := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component EntryPoints inherits HorizontalLayout {
+    spacing: 12px; height: 74px;
+    ActionTile {
+        icon: @image-url("../icons/listening-stats.svg");
+        title: T.t("Моя статистика");
+        detail: T.t("Время, треки и артисты");
+        clicked => { App.library-action("stats", 0); }
+    }
+    ActionTile {
+        icon: @image-url("../icons/smart-mix.svg");
+        title: T.t("Умные плейлисты");
+        detail: T.t("Из истории прослушиваний");
+        clicked => { App.library-action("mix", 0); }
+    }
+}
+
+export component Avoid inherits Rectangle {
+    in property <bool> detailed;
+    height: detailed ? 54px : 36px;
+    border-radius: detailed ? 14px : self.height / 2;
+    background: Theme.accent.mix(Theme.popup, hit.has-hover ? 0.16 : 0.055);
+    border-width: 1px;
+    border-color: Theme.accent.with-alpha(App.no-repeats ? 0.54 : 0.17);
+    VerticalLayout {
+        x: 15px; width: parent.width - 70px; alignment: center; spacing: 2px;
+        Text { text: T.t("Не повторять сегодня"); color: Theme.popup-ink; font-size: root.detailed ? 15px : 13px; font-weight: 600; }
+        if root.detailed: Text {
+            text: T.t("Пропускать в «Моей волне» треки, которые уже звучали сегодня");
+            color: Theme.popup-muted; font-size: 12px; overflow: elide;
+        }
+    }
+    Rectangle {
+        x: parent.width - 46px; width: 33px; height: 19px; border-radius: 10px;
+        background: App.no-repeats ? Theme.accent : Theme.popup-muted.with-alpha(0.46);
+        Rectangle {
+            x: App.no-repeats ? 16px : 2px; width: 15px; height: 15px; border-radius: 8px;
+            background: #fff;
+            animate x { duration: App.motion ? 130ms : 0ms; easing: ease; }
+        }
+    }
+    hit := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { App.library-action("avoid", App.no-repeats ? 0 : 1); }
+    }
+}
+
+export component MusicActions inherits VerticalLayout {
+    spacing: 10px; height: 132px;
+    HorizontalLayout {
+        spacing: 10px; height: 68px;
+        ActionTile {
+            icon: @image-url("../icons/queue-add.svg");
+            title: T.t("Сохранить очередь");
+            detail: App.has-track ? T.t("В приватный плейлист") : T.t("Сначала включите трек");
+            enabled: App.has-track;
+            clicked => { App.library-action("queue", 0); }
+        }
+        if !App.linux: ActionTile {
+            icon: @image-url("../icons/keyboard.svg");
+            title: T.t("Глобальные клавиши");
+            detail: T.t("Работают и вне LUMA");
+            clicked => { App.open-global-keys(); }
+        }
+    }
+    Avoid { detailed: true; }
+}
+
+export component SaveQueue inherits Rectangle {
+    height: 38px; width: 230px; border-radius: 12px;
+    background: Theme.accent.with-alpha(hit.has-hover ? 0.34 : 0.2);
+    border-width: 1px; border-color: Theme.accent.with-alpha(0.38);
+    HorizontalLayout {
+        alignment: center; spacing: 8px;
+        Image { y: 9px; width: 20px; height: 20px; source: @image-url("../icons/queue-add.svg"); colorize: Theme.focus; }
+        Text { text: T.t("Сохранить как плейлист"); font-size: 14px; font-weight: 600; color: Theme.ink; vertical-alignment: center; }
+    }
+    hit := TouchArea { mouse-cursor: pointer; clicked => { App.library-action("queue", 0); } }
+}

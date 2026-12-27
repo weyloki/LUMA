@@ -10,20 +10,23 @@ component NavLink inherits Rectangle {
     in property <image> icon-selected;
     in property <string> text;
     in property <Page> page;
-    property <bool> selected: App.page == page;
+    in property <string> action;
+    property <bool> selected: action == "" && App.page == page;
     height: 38px;
     border-radius: 12px;
-    background: selected ? Theme.active : ta.has-hover ? Theme.surface-color-primary-enabled-list : page == Page.search ? Theme.panel : transparent;
+    background: selected ? Theme.active : ta.has-hover ? Theme.surface-color-primary-enabled-list : action == "" && page == Page.search ? Theme.panel : transparent;
     animate background { duration: App.motion ? Theme.duration-transition : 0ms; easing: ease; }
     Icon {
         x: 12px;
         source: selected ? icon-selected : icon;
         size: 21px;
-        colorize: selected ? Theme.focus : ta.has-hover ? Theme.controls-color-primary-text-enabled-variant : Theme.glyph;
+        colorize: selected || action != "" ? Theme.focus : ta.has-hover ? Theme.controls-color-primary-text-enabled-variant : Theme.glyph;
         animate colorize { duration: App.motion ? Theme.duration-transition : 0ms; easing: ease; }
     }
     if !App.nav-collapsed: Text {
         x: 48px;
+        width: parent.width - self.x - 4px;
+        overflow: elide;
         text: root.text;
         font-size: Theme.font-size-label-m;
         font-weight: selected ? 700 : 500;
@@ -32,7 +35,10 @@ component NavLink inherits Rectangle {
     }
     ta := TouchArea {
         mouse-cursor: MouseCursor.pointer;
-        clicked => { App.navigate(page); }
+        clicked => {
+            if root.action != "" { App.library-action(root.action, 0); }
+            else { App.navigate(page); }
+        }
     }
     // В свёрнутой панели подпись видна только подсказкой.
     property <bool> tip-hot: App.nav-collapsed && ta.has-hover;
@@ -95,13 +101,15 @@ export component Navbar inherits TouchArea {
         y: 76px;
         width: c ? 48px : parent.width - 24px;
         height: self.preferred-height;
-        spacing: 4px;
+        spacing: root.height < 670px ? 0px : 4px;
         NavLink { icon: Icons.nav-search; icon-selected: Icons.nav-search; text: T.t("Поиск"); page: Page.search; }
         NavLink { icon: Icons.nav-wave; icon-selected: Icons.nav-wave; text: T.t("Радио"); page: Page.wave; }
         if !App.hide-nav-trends: NavLink { icon: Icons.nav-trends; icon-selected: Icons.nav-trends-selected; text: T.t("Главное"); page: Page.trends; }
         if !App.hide-nav-concerts: NavLink { icon: Icons.nav-concerts; icon-selected: Icons.nav-concerts-selected; text: T.t("Концерты"); page: Page.concerts; }
         if !App.hide-nav-nonmusic: NavLink { icon: Icons.nav-nonmusic; icon-selected: Icons.nav-nonmusic-selected; text: T.t("Книги и подкасты"); page: Page.nonmusic; }
         NavLink { icon: Icons.nav-collection; icon-selected: Icons.nav-collection-selected; text: T.t("Коллекция"); page: Page.collection; }
+        NavLink { icon: @image-url("../icons/listening-stats.svg"); text: T.t("Моя статистика"); action: "stats"; }
+        NavLink { icon: @image-url("../icons/smart-mix.svg"); text: T.t("Умные плейлисты"); action: "mix"; }
     }
 
     if !c: HorizontalLayout {

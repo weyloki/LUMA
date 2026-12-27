@@ -515,7 +515,10 @@ export component ClassicHotkeys inherits Rectangle {
             y: 183.2px;
             width: root.content-w;
             alignment: start;
-            if !App.linux: Chip { width: 190px; label: T.t("Глобальные"); clicked => { App.shortcut-row = -1; App.global-row = -1; App.global-open = true; } }
+            if !App.linux: Chip {
+                width: 248px; label: T.t("Глобальные клавиши Windows"); selected: true;
+                clicked => { App.open-global-keys(); }
+            }
             for item[i] in App.shortcuts: Rectangle {
                 height: 44px;
                 HorizontalLayout {

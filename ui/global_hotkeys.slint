@@ -10,18 +10,20 @@ component Caption inherits Text {
 
 export component GlobalHotkeys inherits Rectangle {
     background: #07091499;
-    TouchArea {}
+    TouchArea { clicked => { App.global-open = false; App.global-row = -1; } }
     Rectangle {
-        width: min(500px, parent.width - 32px);
-        height: min(488px, parent.height - 70px);
+        width: min(528px, parent.width - 32px);
+        height: min(96px + body.preferred-height, parent.height - 70px);
         border-radius: 22px;
         background: Theme.popup;
+        TouchArea {}
         VerticalLayout {
             padding: 20px;
             spacing: 10px;
             HorizontalLayout {
-                height: 34px;
-                Caption { font-size: 21px; font-weight: 700; text: T.t("Глобальные"); }
+                height: 34px; spacing: 12px;
+                Image { y: 3px; width: 28px; height: 28px; source: @image-url("../icons/keyboard.svg"); colorize: Theme.focus; }
+                Caption { font-size: 21px; font-weight: 700; text: T.t("Глобальные клавиши Windows"); vertical-alignment: center; }
                 Chip {
                     width: 40px;
                     label: "×";
@@ -35,7 +37,9 @@ export component GlobalHotkeys inherits Rectangle {
                     width: parent.width;
                     alignment: start;
                     spacing: 8px;
-                    Caption { text: T.t("Выберите действие и нажмите Ctrl или Alt с буквой или цифрой. Можно добавить Shift."); }
+                    Caption { text: T.t("Управляйте музыкой, даже когда LUMA свёрнута."); font-weight: 600; }
+                    Caption { text: T.t("Выберите действие и нажмите Ctrl или Alt с буквой или цифрой. Можно добавить Shift."); color: Theme.popup-muted; }
+                    if App.global-message != "": Caption { text: App.global-message; color: Theme.focus; }
                     for action[i] in [
                         T.t("Пауза / Продолжить"), T.t("Предыдущая песня"), T.t("Следующая песня"),
                         T.t("Лайк"), T.t("Увеличить громкость"), T.t("Уменьшить громкость"), T.t("Выключить звук")
@@ -46,12 +50,12 @@ export component GlobalHotkeys inherits Rectangle {
                         Chip {
                             width: 162px;
                             selected: App.global-row == i;
-                            label: App.global-row == i ? "…" : App.global-labels[i];
+                            label: App.global-row == i ? T.t("Нажмите клавиши") :
+                                App.global-labels[i] == "—" ? T.t("Назначить") : App.global-labels[i];
                             clicked => { App.global-row = i; }
                         }
-                        Chip { width: 40px; label: "×"; clicked => { App.clear-global(i); } }
+                        Chip { width: 40px; label: "×"; disabled: App.global-labels[i] == "—"; clicked => { App.clear-global(i); } }
                     }
-                    if App.global-message != "": Caption { text: App.global-message; color: Theme.focus; }
                     Chip { label: T.t("Сбросить все глобальные сочетания"); clicked => { App.clear-global(-1); } }
                 }
             }

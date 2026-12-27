@@ -57,10 +57,9 @@ fn remaining(until: Instant, now: Instant) -> String {
 impl Ctx {
     pub(super) fn draw_spectrum(&self, app: &App, awake: bool) {
         let ui=self.ui();let theme=ui.global::<super::Theme>();
-        let vinyl = app.get_fullscreen() && app.get_vinyl();
         let bars = app.get_spectrum_visible();
         let active = awake && !app.get_mini() && !app.get_logged_out()
-            && (bars || vinyl || theme.get_live_animated())
+            && (bars || theme.get_live_animated())
             && app.get_motion() && app.get_playing();
         TAP.listen_spectrum(active);
         let mut st = self.st.borrow_mut();

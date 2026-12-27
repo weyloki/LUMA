@@ -8,7 +8,7 @@ import { App, T } from "state.slint";
 import { Page } from "models.slint";
 import { Classic, ClassicLabel, CIcons, PlayerButton } from "classic_base.slint";
 
-// Пункт меню NavigationView: высота 48, значок 24 в колонке 48, подпись 15 с отступом 12.
+// В коротком окне уменьшаем высоту строк, сохраняя место для настроек и профиля.
 component NavItem inherits Rectangle {
     in property <image> icon;
     in property <string> text;
@@ -52,6 +52,15 @@ component NavItem inherits Rectangle {
     ta := TouchArea {
         mouse-cursor: MouseCursor.pointer;
         clicked => { root.clicked(); }
+    }
+    property <bool> tip-hot: compact && ta.has-hover;
+    changed tip-hot => {
+        if self.tip-hot {
+            App.tip = root.text;
+            App.tip-x = self.absolute-position.x + self.width + 8px;
+            App.tip-y = self.absolute-position.y + self.height / 2;
+            App.tip-above = false;
+        } else if App.tip == root.text { App.tip = ""; }
     }
 }
 
@@ -579,6 +588,11 @@ export component ClassicShell inherits Rectangle {
     property <bool> compact: App.nav-collapsed;
     property <bool> back: App.can-back || Classic.page-open;
     property <length> main-h: self.height - Classic.player-h;
+    property <length> nav-top: Classic.hdr > 0 ? 92px : root.back ? 96px : 60px;
+    // Над настройками оставляем 120 px, ещё 28 px занимает заголовок «Моя музыка».
+    property <length> nav-space: main-h - nav-top - 120px;
+    property <int> nav-count: 9 - (App.hide-nav-trends ? 1 : 0) - (App.hide-nav-nonmusic ? 1 : 0);
+    property <length> nav-row: min(48px, (nav-space - 28px) / nav-count);
 
     function go(page: Page) {
         Classic.close-pages();
@@ -660,10 +674,11 @@ export component ClassicShell inherits Rectangle {
 
         VerticalLayout {
             x: 0;
-            y: Classic.hdr > 0 ? 92px : root.back ? 96px : 60px;
+            y: root.nav-top;
             width: parent.width;
             alignment: start;
             if !App.hide-nav-trends: NavItem {
+                height: root.nav-row;
                 compact: root.compact;
                 icon: CIcons.main;
                 text: T.t("Главное");
@@ -671,6 +686,7 @@ export component ClassicShell inherits Rectangle {
                 clicked => { root.go(Page.trends); }
             }
             NavItem {
+                height: root.nav-row;
                 compact: root.compact;
                 icon: CIcons.radio;
                 text: T.t("Радио");
@@ -678,6 +694,7 @@ export component ClassicShell inherits Rectangle {
                 clicked => { root.go(Page.wave); }
             }
             if !App.hide-nav-nonmusic: NavItem {
+                height: root.nav-row;
                 compact: root.compact;
                 icon: CIcons.books;
                 text: T.t("Подкасты и книги");
@@ -685,8 +702,7 @@ export component ClassicShell inherits Rectangle {
                 clicked => { root.go(Page.nonmusic); }
             }
             Rectangle {
-                // Оставляем место для семи пунктов и закреплённых настроек даже при 640 px.
-                height: clamp(28px, root.main-h - 554px, 80px);
+                height: max(28px, min(80px, root.nav-space - root.nav-count * root.nav-row));
                 if !compact: Text {
                     x: 10px;
                     y: max(3px, parent.height - 29.6px);
@@ -698,6 +714,7 @@ export component ClassicShell inherits Rectangle {
                 }
             }
             NavItem {
+                height: root.nav-row;
                 compact: root.compact;
                 icon: CIcons.tracks;
                 text: T.t("Треки");
@@ -709,6 +726,7 @@ export component ClassicShell inherits Rectangle {
                 }
             }
             NavItem {
+                height: root.nav-row;
                 compact: root.compact;
                 icon: CIcons.albums;
                 text: T.t("Альбомы");
@@ -719,6 +737,7 @@ export component ClassicShell inherits Rectangle {
                 }
             }
             NavItem {
+                height: root.nav-row;
                 compact: root.compact;
                 icon: CIcons.artists;
                 text: T.t("Исполнители");
@@ -726,6 +745,7 @@ export component ClassicShell inherits Rectangle {
                 clicked => { root.go(Page.artists); }
             }
             NavItem {
+                height: root.nav-row;
                 compact: root.compact;
                 icon: CIcons.playlists;
                 text: T.t("Плейлисты");
@@ -734,6 +754,20 @@ export component ClassicShell inherits Rectangle {
                     Classic.section = "playlists";
                     root.go(Page.collection);
                 }
+            }
+            NavItem {
+                height: root.nav-row;
+                compact: root.compact;
+                icon: @image-url("../icons/listening-stats.svg");
+                text: T.t("Моя статистика");
+                clicked => { App.library-action("stats", 0); }
+            }
+            NavItem {
+                height: root.nav-row;
+                compact: root.compact;
+                icon: @image-url("../icons/smart-mix.svg");
+                text: T.t("Умные плейлисты");
+                clicked => { App.library-action("mix", 0); }
             }
         }
 

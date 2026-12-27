@@ -1,6 +1,6 @@
 // Классическая страница «Радио» (RadioPage) и окно настроек волны над плеером.
 
-import { Avoid } from "library.slint";
+import { Avoid } from "music_actions.slint";
 import { Icons, Icon, ScrollBar } from "widgets.slint";
 import { App, T } from "state.slint";
 import { RadioItem, WaveSettingGroup } from "models.slint";
@@ -161,6 +161,9 @@ export component ClassicRadio inherits Rectangle {
                     y: 42px;
                     width: parent.width;
                     text: root.genre != "" ? root.genre : T.t("Радио");
+                }
+                if root.genre == "": Avoid {
+                    x: parent.width - self.width; y: 70px; width: 222px;
                 }
             }
             if root.genre == "": Rectangle {

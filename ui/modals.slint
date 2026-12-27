@@ -130,12 +130,16 @@ export component ShortcutsModal inherits Rectangle {
         }
     }
 
-    if !App.linux: Chip { x: Theme.spacer-size-l; y: Theme.spacer-size-xl + 34px; width: 155px; label: T.t("Глобальные"); clicked => { App.shortcut-row = -1; App.global-row = -1; App.global-open = true; } }
+    if !App.linux: Chip {
+        x: Theme.spacer-size-l; y: Theme.spacer-size-xl + 42px; width: parent.width - 2 * self.x;
+        label: T.t("Глобальные клавиши Windows"); selected: true;
+        clicked => { App.open-global-keys(); }
+    }
     list := VerticalLayout {
         x: Theme.spacer-size-l;
-        y: Theme.spacer-size-xl + 32px + Theme.spacer-size-xxxl;
+        y: Theme.spacer-size-xl + (App.linux ? 64px : 90px);
         width: parent.width - 2 * Theme.spacer-size-l;
-        spacing: Theme.spacer-size-m;
+        spacing: App.linux ? Theme.spacer-size-m : Theme.spacer-size-s;
         for item[i] in App.shortcuts: ShortcutRow { text: item.title; keys: item.keys; item: i; }
     }
 }

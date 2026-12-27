@@ -1,7 +1,6 @@
 // Классические плеер на весь экран (PlayerPage) и меню «три точки» (TrackContextMenu).
 
 import { Theme } from "theme.slint";
-import { Vinyl } from "vinyl.slint";
 import { Cover, Icon, ArtistLinks, Spectrum } from "widgets.slint";
 import { App, T } from "state.slint";
 import { Classic, ClassicLabel, CIcons, BlurredCover } from "classic_base.slint";
@@ -9,9 +8,9 @@ import { ClassicPlayer } from "classic.slint";
 
 // Всегда тёмный, в обеих темах.
 export component ClassicBigPlayer inherits Rectangle {
-    property <length> head: App.is-wave ? 83.2px : App.vinyl ? 32px : 0px;
+    property <length> head: App.is-wave ? 83.2px : 0px;
     property <length> area: root.height - head - 111.4px;
-    property <length> side: max(60px, min(App.vinyl ? 820px : 432px, min(area - 74.2px, root.width - 24px)));
+    property <length> side: max(60px, min(432px, area - 74.2px, root.width - 24px));
     property <length> top: head + max(0px, (area - side - 74.2px) / 2);
     background: #232323;
     if Theme.live-on: Image { source: Theme.live-frame; width: root.width; height: root.height; }
@@ -79,8 +78,7 @@ export component ClassicBigPlayer inherits Rectangle {
         color: #ffffff;
     }
 
-    if App.vinyl: Vinyl { x: (root.width - root.side)/2; y: root.top; width: root.side; height: root.side; }
-    if !App.vinyl: Cover {
+    Cover {
         x: (root.width - root.side) / 2;
         y: root.top;
         width: root.side;
@@ -89,7 +87,7 @@ export component ClassicBigPlayer inherits Rectangle {
         background: #323232;
         source: App.cover-big.width > 0 ? App.cover-big : App.cover;
     }
-    if !App.vinyl && App.spectrum.length > 0: Spectrum {
+    if App.spectrum.length > 0: Spectrum {
         x: (root.width - root.side) / 2; y: root.top + root.side * 0.76;
         width: root.side; height: root.side * 0.24;
     }

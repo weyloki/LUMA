@@ -76,7 +76,6 @@ pub struct Config {
     /// Показывать спектр выходного звука на обложке.
     pub visualizer: bool,
     pub no_repeats: bool,
-    pub vinyl: bool,
     #[serde(deserialize_with = "read_global_keys")]
     pub global_keys: std::collections::BTreeMap<String, String>,
     /// Сколько секунд треки перетекают друг в друга; ноль — без кроссфейда.
@@ -148,7 +147,6 @@ impl Default for Config {
             wave_motion: false,
             visualizer: true,
             no_repeats: false,
-            vinyl: false,
             global_keys: Default::default(),
             crossfade_secs: 0,
             crossfade_len: CROSSFADE_SECS,
@@ -455,12 +453,11 @@ fn obsolete_shortcut_does_not_reserve_a_chord() {
     let cfg = Config::parse(r#"{
         "desktop_lyrics":true, "lyrics_style":{"size":44},
         "global_keys":{"lyrics":"Ctrl+L","like":"Ctrl+K"},
-        "hotkeys":{"lyrics":["L"]}, "vinyl":true
+        "hotkeys":{"lyrics":["L"]}
     }"#).unwrap();
     assert_eq!(cfg.global_keys.len(), 1);
     assert_eq!(cfg.global_keys["like"], "Ctrl+K");
     assert_eq!(cfg.hotkeys["lyrics"], ["L"]);
-    assert!(cfg.vinyl);
     let saved = serde_json::to_value(cfg).unwrap();
     assert!(saved.get("desktop_lyrics").is_none() && saved.get("lyrics_style").is_none());
 }
@@ -469,6 +466,6 @@ fn obsolete_shortcut_does_not_reserve_a_chord() {
 #[test]
 fn upgrade_125_preserves_settings_and_disables_new_modes(){
     let cfg=Config::parse(r#"{"volume":0.42,"skin":"classic","theme":"light","crossfade_secs":6,"mode":"lite"}"#).unwrap();
-    assert!(!cfg.no_repeats && !cfg.vinyl && cfg.global_keys.is_empty());
+    assert!(!cfg.no_repeats && cfg.global_keys.is_empty());
     assert_eq!((cfg.volume,cfg.skin.as_str(),cfg.mode.as_str(),cfg.crossfade_secs),(0.42,"classic","lite",6));
 }

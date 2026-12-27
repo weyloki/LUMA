@@ -1,44 +1,7 @@
 //! Небольшая текстура фона растягивается рендерером. Два буфера для соседних кадров.
 use super::{App, Theme};
 use slint::{Image, Model, Rgb8Pixel, SharedPixelBuffer};
-use std::sync::mpsc::{self, Receiver};
 use std::time::Instant;
-
-type Surface = SharedPixelBuffer<slint::Rgba8Pixel>;
-
-// Освещение дорожек зависит от радиуса и направления. Маска неподвижна,
-// а её цвет меняется вместе с обложкой без пересчёта текстуры.
-fn groove_mask() -> Surface {
-    const SIDE: u32 = 1024;
-    let mut mask = Surface::new(SIDE, SIDE);
-    let half = SIDE as f32 / 2.;
-    for (i, pixel) in mask.make_mut_bytes().as_chunks_mut::<4>().0.iter_mut().enumerate() {
-        let x = (i as u32 % SIDE) as f32 + 0.5 - half;
-        let y = (i as u32 / SIDE) as f32 + 0.5 - half;
-        let radius = (x * x + y * y).sqrt();
-        let r = radius / half;
-        if !(0.32..1.).contains(&r) {
-            continue;
-        }
-        let across = (x * 0.57 - y * 0.822) / radius;
-        let along = (x * 0.822 + y * 0.57) / radius;
-        let beam = across.powi(12) * (0.8 - across * 0.19)
-            + (along * 0.97 + across * 0.24).powi(28) * 0.42;
-        let phase = std::f32::consts::TAU * r * 104.;
-        let groove = if (0.394..0.966).contains(&r) {
-            let band = (r * 9. + 0.13).fract();
-            if band < 0.075 { 0.33 } else { 0.76 + 0.24 * phase.sin() + 0.08 * (phase * 0.5).sin() }
-        } else if (0.37..0.381).contains(&r) || (0.97..0.984).contains(&r) {
-            1.1
-        } else {
-            0.32
-        };
-        let reflection = (17. + 104. * beam + 12. * across.powi(2)) * groove;
-        let edge = (half - radius).min(1.);
-        *pixel = [255, 255, 255, (reflection * edge) as u8];
-    }
-    mask
-}
 
 const W: usize = 208;
 const H: usize = 117;
@@ -47,10 +10,6 @@ type Frame = SharedPixelBuffer<Rgb8Pixel>;
 pub(super) struct Motion {
     last: Option<Instant>,
     phase: f32,
-    disc: f32,
-    pulse: f32,
-    pending_surface: Option<Receiver<Surface>>,
-    rpm: f32,
     energy: [f32; 3],
     key: Option<Palette>,
     buffers: [Option<Frame>; 2],
@@ -67,62 +26,19 @@ fn rgb(c: slint::Color) -> [f32; 3] {
 }
 
 impl Motion {
-    fn prepare_surface(&mut self, app: &App) {
-        if app.get_disc_surface().size().width > 0 {
-            return;
-        }
-        if let Some(rx) = &self.pending_surface {
-            if let Ok(mask) = rx.try_recv() {
-                app.set_disc_surface(Image::from_rgba8(mask));
-                self.pending_surface = None;
-            }
-        } else {
-            let (tx, rx) = mpsc::channel();
-            self.pending_surface = Some(rx);
-            std::thread::spawn(move || { let _ = tx.send(groove_mask()); });
-        }
-    }
-
-    fn spin(&mut self, dt: f32, playing: bool) {
-        let target = if playing { 1. } else { 0. };
-        let speed = self.rpm;
-        self.rpm += (target - speed).clamp(-dt * 1.6, dt * 1.6);
-        self.disc = (self.disc + 100. * (speed + self.rpm) * dt) % 360.;
-    }
     pub fn tick(&mut self, app: &App, theme: &Theme, awake: bool, levels: &[f32; 20]) {
-        let vinyl = app.get_fullscreen() && app.get_vinyl();
         let live = theme.get_live_on();
         let motion = app.get_motion();
         if !live && self.key.take().is_some() {
             theme.set_live_frame(Image::default());
             self.buffers = Default::default();
         }
-        if !awake || app.get_mini() || app.get_logged_out() || !(live || vinyl) {
+        if !live || !awake || app.get_mini() || app.get_logged_out() {
             self.last = None;
             return;
         }
         let now = Instant::now();
         let dt = self.last.replace(now).map_or(0., |last| now.duration_since(last).as_secs_f32());
-        if vinyl {
-            self.prepare_surface(app);
-            let playing = app.get_playing();
-            if motion && (playing || self.rpm > 0.) {
-                self.spin(dt, playing);
-                app.set_disc_angle(self.disc);
-            }
-            let bass = if motion && playing { levels[..5].iter().sum::<f32>() / 5. } else { 0. };
-            let response = if bass > self.pulse { 8. } else { 3. };
-            self.pulse += (bass.clamp(0., 1.) - self.pulse) * (dt * response).min(1.);
-            if !motion || self.pulse < 0.005 {
-                self.pulse = 0.;
-            }
-            if (self.pulse - app.get_disc_pulse()).abs() >= 0.005 || (self.pulse == 0. && app.get_disc_pulse() != 0.) {
-                app.set_disc_pulse(self.pulse);
-            }
-        }
-        if !live {
-            return;
-        }
         let settings = theme.get_live();
         let settings = std::array::from_fn(|i| settings.row_data(i).unwrap_or_default());
         let cover = theme.get_track();
@@ -198,38 +114,6 @@ fn render(dst: &mut [Rgb8Pixel], key: Palette, p: f32, [bass, _, high]: [f32; 3]
                     *pixel = Rgb8Pixel::new(c(pixel.r, 0), c(pixel.g, 1), c(pixel.b, 2));
                 }
             }
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn grooves_leave_label_and_corners_clear() {
-        let mask = groove_mask();
-        let alpha = |x: usize, y: usize| mask.as_bytes()[(1024 * y + x) * 4 + 3];
-        assert_eq!(alpha(0, 0), 0);
-        assert_eq!(alpha(512, 512), 0);
-        assert!(alpha(512, 160) > 0);
-        assert_ne!(alpha(512, 160), alpha(512, 162));
-    }
-
-    #[test]
-    fn disc_timing_and_brake() {
-        for fps in [10, 20, 60] {
-            let mut m = Motion {
-                rpm: 1.,
-                ..Default::default()
-            };
-            for _ in 0..fps {
-                m.spin(1. / fps as f32, true);
-            }
-            assert!((m.disc - 200.).abs() < 0.01);
-            for _ in 0..fps {
-                m.spin(1. / fps as f32, false);
-            }
-            assert_eq!(m.rpm, 0.);
         }
     }
 }

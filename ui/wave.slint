@@ -1,6 +1,6 @@
 // «Моя волна»: колесо вайбов, кнопка запуска и фоновое пятно в цветах трека.
 
-import { Avoid } from "library.slint";
+import { Avoid } from "music_actions.slint";
 import { Ribbon } from "ribbon.slint";
 import { Theme } from "theme.slint";
 import { Icons, Icon, HoverIcon, BarButton, Cover, ScrollBar, FadeOnKey, LikePop, Label } from "widgets.slint";
@@ -926,13 +926,17 @@ export component WavePage inherits Rectangle {
         toggle => { App.wave-menu-open = !App.wave-menu-open; }
     }
 
-    // Настройки «Моей волны» — у неё самой и у волны «Под занятие» (сиды `user:onyourwave`
-    // или `activity:*`, как у кнопки настроек оригинала), пока она не играет.
+    // Фильтр относится только к «Моей волне» и доступен также во время воспроизведения.
+    property <bool> own-wave: !App.wave-context;
     tune := TunePill {
-        x: cx - self.width / 2;
+        x: cx - (self.width + (root.own-wave ? avoid.width + 10px : 0px)) / 2;
         y: 664px + dp;
-        visible: (!App.wave-context || App.wave-tunable) && (!App.has-track || paused);
+        visible: root.own-wave || (App.wave-tunable && (!App.has-track || paused));
         clicked => { App.open-wave-settings(); }
+    }
+    avoid := Avoid {
+        visible: root.own-wave;
+        x: tune.x + tune.width + 10px; y: tune.y + 2px; width: 215px;
     }
     if App.wave-settings-open: TouchArea {
         clicked => { App.wave-settings-open = false; }

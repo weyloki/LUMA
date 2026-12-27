@@ -2,6 +2,7 @@
 
 import { Theme } from "theme.slint";
 import { Chip } from "library.slint";
+import { MusicActions } from "music_actions.slint";
 import { Cover, Icon, ScrollBar, SleepPicker } from "widgets.slint";
 import { App, T } from "state.slint";
 import { DonateCard } from "account.slint";
@@ -262,14 +263,19 @@ export component ClassicSettings inherits Rectangle {
             width: root.content-w;
             text: T.t("Настройки");
         }
-        if App.donate-shown: DonateCard {
+        actions := MusicActions {
             x: root.left;
             y: 132px;
+            width: min(720px, root.content-w);
+        }
+        if App.donate-shown: DonateCard {
+            x: root.left;
+            y: actions.y + actions.height + 24px;
             width: min(536px, root.content-w);
         }
         body := VerticalLayout {
             x: root.left;
-            y: App.donate-shown ? 248px : 183.2px;
+            y: actions.y + actions.height + 24px + (App.donate-shown ? 116px : 0px);
             width: root.content-w;
             alignment: start;
             Rectangle {
@@ -291,7 +297,7 @@ export component ClassicSettings inherits Rectangle {
                     SwitchItem { title: T.t("Высокое качество звука"); on: App.quality >= 2; clicked => { App.set-quality(App.quality >= 2 ? 1 : 2); } }
                     Chip { label: T.t("Оформление"); clicked => { Theme.action("open","",0); } }
                     Heading { text: T.t("Режим работы"); }
-                    RadioOption { text: T.t("Плавный · анимации фона и винила"); selected: App.smooth; clicked => { App.setting("mode:smooth"); } }
+                    RadioOption { text: T.t("Плавный · анимации фона и GIF"); selected: App.smooth; clicked => { App.setting("mode:smooth"); } }
                     RadioOption { text: T.t("Лёгкий · статичный фон, меньше нагрузка"); selected: !App.smooth; clicked => { App.setting("mode:lite"); } }
                     SleepPicker {}
                     Rectangle { height: 20px; }

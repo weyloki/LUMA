@@ -237,7 +237,6 @@ pub fn run(start_hidden: bool, mut cfg: Config) -> Result<(), slint::PlatformErr
     app.set_log_volume(cfg.log_volume);
     app.set_wave_motion(cfg.wave_motion);
     app.set_visualizer(cfg.visualizer);
-    app.set_vinyl(cfg.vinyl);
     app.set_no_repeats(cfg.no_repeats);
     player.send(Cmd::NoRepeats(cfg.no_repeats));
     app.set_crossfade(cfg.crossfade_secs > 0);

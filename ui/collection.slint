@@ -1,6 +1,6 @@
 // Страница «Коллекция».
 
-import { EntryPoints } from "library.slint";
+import { EntryPoints } from "music_actions.slint";
 import { Theme } from "theme.slint";
 import { Icons, Icon, Cover, Shimmer, NavArrows, ScrollBar, Label } from "widgets.slint";
 import { T, App } from "state.slint";
@@ -151,10 +151,10 @@ component CollectionContent inherits TouchArea {
 
             // «Мне нравится»: обложка 58, заголовок, превью в две колонки.
             Rectangle {
-                height: 336px + 52px;
-                EntryPoints { x: 0; y: 10px; width: min(390px, parent.width); }
+                height: 336px + 110px;
+                entries := EntryPoints { x: 0; y: 16px; width: min(780px, parent.width); }
                 Rectangle {
-                    y: 52px;
+                    y: entries.y + entries.height + 20px;
                     Cover {
                         x: 0;
                         y: 0;

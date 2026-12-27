@@ -37,7 +37,7 @@ LUMA counts audio played locally, excluding pauses, jumps and trailers. Each sta
 - Choose **Save as playlist** in the queue. Start at the current track or save the entire loaded queue. Removing duplicates is optional. Keep the dialog open to resume after a failed batch.
 - In **Settings → Sound and playback**, set the sleep timer to the end of the current track. Choose a fade of 0, 5, 15 or 30 seconds.
 - On Windows, assign global shortcuts in **Settings → Hotkeys** with Ctrl or Alt and a letter or digit. Shift is optional.
-- Select waves, particles or a gradient under **Appearance → Background**. Switch back to **File** to restore your image. Choose vinyl in the full-screen player. The record scales with the window. The glow matches the cover and responds to bass, while the tonearm follows playback. Light mode and disabled animations keep effects still.
+- Select waves, particles or a gradient under **Appearance → Background**. Switch back to **File** to restore your image. Light mode and disabled animations keep effects still.
 
 ## Appearance and audio
 

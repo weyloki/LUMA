@@ -1,7 +1,6 @@
 // Полноэкранный плеер: обложка, очередь и синхронный текст песни.
 
-import { Vinyl } from "vinyl.slint";
-import { Chip } from "library.slint";
+import { SaveQueue } from "music_actions.slint";
 import { Theme, ThemeBackdrop } from "theme.slint";
 import { Icons, Icon, Cover, ArtistLinks, ExplicitMark, Label, Spectrum } from "widgets.slint";
 import { T, App } from "state.slint";
@@ -122,45 +121,40 @@ component QueueRow inherits Rectangle {
 
 // Обложка 400 с подписью и прогрессом; при наведении — кнопки управления поверх.
 component Poster inherits Rectangle {
-    in property <length> diameter: 400px;
     width: 400px;
-    height: diameter + 108px;
+    height: 508px;
     property <float> progress: App.duration > 0 ? App.position / App.duration : 0;
     property <float> drag: -1;
     property <float> shown: drag >= 0 ? drag : progress;
 
     if App.fs-mode != 1: PlayerGlass {
-        width: max(root.width, root.diameter) + 40px;
+        width: root.width + 40px;
         height: root.height + 40px;
     }
 
     poster := Rectangle {
         y: 0;
-        width: root.diameter;
-        height: root.diameter;
+        width: 400px;
+        height: 400px;
         border-radius: Theme.radius-size-m;
         // Slint 1.19 отбрасывает тень только от фона, обложка внутри её не даёт. Под загруженной
         // обложкой фон не виден; заглушка полупрозрачная, под ней фона нет.
-        background: !App.vinyl && App.cover-big.width > 0 ? #000000 : transparent;
+        background: App.cover-big.width > 0 ? #000000 : transparent;
         drop-shadow-blur: 24px;
         drop-shadow-offset-y: 4px;
-        drop-shadow-color: App.vinyl ? transparent : #00000052;
-        if App.vinyl: Vinyl { width: parent.width; height: parent.height; }
-        if !App.vinyl: Cover {
+        drop-shadow-color: #00000052;
+        Cover {
             width: 400px;
             height: 400px;
             radius: Theme.radius-size-m;
             background: Theme.panel;
             source: App.cover-big;
         }
-        if !App.vinyl && App.spectrum.length > 0: Spectrum { x: 0px; y: 304px; width: 400px; height: 96px; }
+        if App.spectrum.length > 0: Spectrum { x: 0px; y: 304px; width: 400px; height: 96px; }
         hover := TouchArea {
         if hover.has-hover: Rectangle {
-            border-radius: App.vinyl ? root.diameter / 2 : Theme.radius-size-m;
-            background: App.vinyl ? #00000052 : #00000080;
-            Rectangle {
-                width: 400px;
-                height: 400px;
+            border-radius: Theme.radius-size-m;
+            background: #00000080;
             RoundButton {
                 x: 320px;
                 y: 16px;
@@ -233,13 +227,12 @@ component Poster inherits Rectangle {
                 clicked => { App.fs-mode = App.fs-mode == 2 ? 0 : 2; }
             }
             RoundButton { x: 320px; y: 320px; icon: App.liked ? Icons.liked-m : Icons.like-m; clicked => { App.like(); } }
-            }
         }
         }
     }
 
     HorizontalLayout {
-        y: root.diameter + 24px;
+        y: poster.height + 24px;
         height: 24px;
         alignment: center;
         spacing: 4px;
@@ -270,7 +263,7 @@ component Poster inherits Rectangle {
         if App.track-explicit: ExplicitMark { y: 0; size: 24px; ink: Theme.muted; }
     }
     if App.artist-list.length > 0: ArtistLinks {
-        y: root.diameter + 48px;
+        y: poster.height + 48px;
         width: min(self.content-width, parent.width);
         x: (parent.width - self.width) / 2;
         height: 24px;
@@ -281,7 +274,7 @@ component Poster inherits Rectangle {
         clicked(i) => { App.open-current-artist(i); }
     }
     if App.artist-list.length == 0: Label {
-        y: root.diameter + 48px;
+        y: poster.height + 48px;
         width: min(self.preferred-width, parent.width);
         x: (parent.width - self.width) / 2;
         height: 24px;
@@ -295,7 +288,7 @@ component Poster inherits Rectangle {
 
     // Прогресс под обложкой, время слева и справа при наведении.
     Rectangle {
-        y: root.diameter + 93px;
+        y: poster.height + 93px;
         height: 4px;
         border-radius: 2px;
         background: Theme.active;
@@ -309,7 +302,7 @@ component Poster inherits Rectangle {
     }
     if seek.has-hover || seek.pressed: Label {
         x: -41px;
-        y: root.diameter + 87px;
+        y: poster.height + 87px;
         text: App.format-time(shown * App.duration);
         font-size: Theme.font-size-label-s;
         font-weight: 500;
@@ -317,14 +310,14 @@ component Poster inherits Rectangle {
     }
     if seek.has-hover || seek.pressed: Label {
         x: 408px;
-        y: root.diameter + 87px;
+        y: poster.height + 87px;
         text: App.format-time(App.duration);
         font-size: Theme.font-size-label-s;
         font-weight: 500;
         color: Theme.muted;
     }
     seek := TouchArea {
-        y: root.diameter + 87px;
+        y: poster.height + 87px;
         height: 16px;
         mouse-cursor: MouseCursor.pointer;
         pointer-event(e) => {
@@ -558,11 +551,8 @@ export component FullscreenPlayer inherits Rectangle {
     }
 
     Poster {
-        transform-scale: root.show-backdrop && !App.vinyl
+        transform-scale: root.show-backdrop
             ? min(1.25, (root.width / 2 - 80px) / 440px, (root.height - 108px) / 548px) : 1;
-        diameter: !App.vinyl ? 400px : root.side
-            ? min(760px, root.width / 2 - 96px, root.height - 250px)
-            : min(820px, root.width - 144px, root.height - 164px);
         x: root.side ? root.width / 4 - 200px : (root.width - 400px) / 2;
         y: (root.height - self.height) / 2;
         animate x { duration: App.motion ? 800ms : 0ms; easing: ease-in-out; }
@@ -575,8 +565,8 @@ export component FullscreenPlayer inherits Rectangle {
         y: py;
         width: root.width - self.x - 52px;
         height: root.height - py - 40px;
-        content-height: 152px + App.queue.length * 56px + 40px;
-        Chip { x: parent.width - self.width; width: min(parent.width,200px); y: 138px; label: T.t("Сохранить как плейлист"); clicked => { App.library-action("queue",0); } }
+        content-height: 184px + App.queue.length * 56px + 16px;
+        SaveQueue { x: parent.width - self.width; y: 136px; }
         Label {
             x: 0;
             y: 0;
@@ -614,7 +604,9 @@ export component FullscreenPlayer inherits Rectangle {
         }
         if App.queue.length > 0: Label {
             x: 0;
-            y: 152px;
+            y: 144px;
+            width: parent.width - 242px;
+            overflow: elide;
             text: T.t("Далее в очереди");
             font-size: Theme.font-size-label-m;
             font-weight: 500;
@@ -622,7 +614,7 @@ export component FullscreenPlayer inherits Rectangle {
         }
         for q[i] in App.queue: QueueRow {
             x: 0;
-            y: 180px + i * 56px;
+            y: 184px + i * 56px;
             width: parent.width;
             item: q;
             clicked => { App.jump-queue(i); }
